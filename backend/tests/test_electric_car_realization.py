@@ -342,12 +342,14 @@ def test_realizing_steps_are_function_steps(elements, real):
 
 
 @pytest.mark.parametrize("name", LEAVES)
-def test_entity_refines_are_derived(elements, real, name):
-    """Phase B: no function node declares a `#refine`; every node a use case reaches is
-    reached through its steps."""
+def test_function_and_entity_refines_are_derived(elements, real, name):
+    """Phase B: no function or function node declares a `#refine`; everything a use case
+    reaches, it reaches through its steps."""
     uc = uc_id(name)
     assert _explicit(elements, "node").get(uc, set()) == set()
-    assert {p for p in real.uc_nodes.get(uc, {}).values()} <= {"step"}
+    assert _explicit(elements, "function").get(uc, set()) == set()
+    assert set(real.uc_nodes[uc].values()) == {"step"}
+    assert set(real.uc_functions[uc].values()) == {"step"}
 
 
 def test_no_realization_findings(real):

@@ -1280,10 +1280,11 @@ def test_derived_entity_refines_are_the_phase_a_baseline():
     assert got == ENTITY_REFINES
 
 
-def test_no_explicit_entity_refines():
+def test_no_explicit_function_or_entity_refines():
+    """Phase B: the package holds step links only; function, entity and part are derived."""
     elements = _load().elements
-    _, entities = _functions_and_entities(elements)
-    ends = {e.id for e in entities}
+    functions, entities = _functions_and_entities(elements)
+    ends = set(functions) | {e.id for e in entities}
     explicit = [
         e.id for e in elements.values()
         if e.kind == ArtifactKind.DEPENDENCY
