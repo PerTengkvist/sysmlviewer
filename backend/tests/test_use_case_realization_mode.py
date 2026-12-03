@@ -397,12 +397,12 @@ def test_electric_car_copy_with_a_use_case_flow_is_reasonable(tmp_path: Path):
         f"{uc}::checkKey": [f"{sec}::checkKeyInCabin"],
         f"{uc}::showReady": [
             f"{sec}::releaseImmobilizer",
+            f"{fb}::showPowerMode",
             f"{sec}::switchOnHighVoltage",
             f"{sec}::enableDrive",
-            f"{fb}::showPowerMode",
         ],
-        f"{uc}::rejectKey": [f"{sec}::refuseStart", f"{fb}::showPrompt"],
-        f"{uc}::askForBrake": [f"{sec}::refuseStart", f"{fb}::showPrompt"],
+        f"{uc}::rejectKey": [f"{fb}::showPrompt", f"{sec}::refuseStart"],
+        f"{uc}::askForBrake": [f"{fb}::showPrompt", f"{sec}::refuseStart"],
     }
     assert real["unrealizedSteps"] == []
     assert real["inScope"] is True

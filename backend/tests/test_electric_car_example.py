@@ -6,6 +6,7 @@ from adapters.api.static_paths import resolve_repo_root
 from adapters.parser.subset_parser import SubsetSysmlParser
 from domain.models import ArtifactKind, SysmlFile
 from domain.occurrence import in_occurrence
+from domain.realization import derive_realization
 from helpers import open_example_copy
 
 ROOT = resolve_repo_root() / "examples" / "electric_car"
@@ -1155,20 +1156,22 @@ FUNCTION_REFINES = {
 }
 
 
+def _derived(elements, table: str) -> dict[str, set[str]]:
+    """Member id -> ids of the use cases it realizes through its steps (`uc_functions` or
+    `uc_nodes`). The function, its entities and their parts carry no `#refine` of their own."""
+    real = derive_realization(elements)
+    out: dict[str, set[str]] = {}
+    for uc, members in getattr(real, table).items():
+        for member in members:
+            if member not in real.via_include.get(uc, ()):
+                out.setdefault(member, set()).add(uc)
+    return out
+
+
 def _function_refines(elements) -> dict[str, set[str]]:
-    """Function id → ids of the use cases it refines with `#refine`."""
+    """Function id -> ids of the use cases it realizes."""
     functions, _ = _functions_and_entities(elements)
-    refines: dict[str, set[str]] = {}
-    for e in elements.values():
-        if (
-            e.kind == ArtifactKind.DEPENDENCY
-            and "refine" in (e.metadata_keywords or [])
-            and e.source_id in functions
-            and e.target_id in elements
-            and elements[e.target_id].kind == ArtifactKind.USE_CASE
-        ):
-            refines.setdefault(e.source_id, set()).add(e.target_id)
-    return refines
+    return {f: ucs for f, ucs in _derived(elements, "uc_functions").items() if f in functions}
 
 
 def test_every_function_refines_a_use_case():
@@ -1200,20 +1203,94 @@ def test_every_leaf_use_case_is_refined_by_a_function():
 
 
 def _entity_refines(elements) -> dict[str, set[str]]:
-    """Functional entity id → ids of the use cases it refines with `#refine`."""
+    """Functional entity id -> ids of the use cases it realizes."""
     _, entities = _functions_and_entities(elements)
-    entity_ids = {e.id for e in entities}
-    refines: dict[str, set[str]] = {}
-    for e in elements.values():
-        if (
-            e.kind == ArtifactKind.DEPENDENCY
-            and "refine" in (e.metadata_keywords or [])
-            and e.source_id in entity_ids
-            and e.target_id in elements
-            and elements[e.target_id].kind == ArtifactKind.USE_CASE
-        ):
-            refines.setdefault(e.source_id, set()).add(e.target_id)
-    return refines
+    ids = {e.id for e in entities}
+    return {n: ucs for n, ucs in _derived(elements, "uc_nodes").items() if n in ids}
+
+
+# The 56 (entity, use case) pairs the explicit `#refine` links gave before phase B.
+ENTITY_REFINES = {
+    ("Security::authenticate", "StartVehicle"),
+    ("Security::authenticate", "Unlock"),
+    ("Security::authenticate", "Lock"),
+    ("Security::immobilizer", "StartVehicle"),
+    ("Security::immobilizer", "StopVehicle"),
+    ("Security::wakeUp", "Unlock"),
+    ("Security::lockControl", "Lock"),
+    ("Security::lockControl", "Unlock"),
+    ("Security::lockControl", "OpenDoor"),
+    ("Security::lockControl", "CloseDoor"),
+    ("Security::doorControl", "OpenDoor"),
+    ("Security::doorControl", "CloseDoor"),
+    ("Security::windowControl", "OpenWindow"),
+    ("Security::windowControl", "CloseWindow"),
+    ("DriverFeedback::driverInformation", "StartVehicle"),
+    ("DriverFeedback::driverInformation", "StopVehicle"),
+    ("DriverFeedback::driverInformation", "OpenDoor"),
+    ("DriverFeedback::driverInformation", "CloseDoor"),
+    ("Charging::chargeConnection", "Charge"),
+    ("Charging::chargeSession", "Charge"),
+    ("Charging::energyStorage", "Charge"),
+    ("SpeedControl::torqueArbitration", "Accelerate"),
+    ("SpeedControl::torqueArbitration", "Brake"),
+    ("SpeedControl::regenBlending", "Brake"),
+    ("SpeedControl::tractionDrive", "Accelerate"),
+    ("SpeedControl::frictionBraking", "Brake"),
+    ("SpeedControl::frictionBraking", "EmergencyStop"),
+    ("Maneuvrability::steeringControl", "TurnLeft"),
+    ("Maneuvrability::steeringControl", "TurnRight"),
+    ("Maneuvrability::gearSelection", "ChangeGear"),
+    ("Maneuvrability::roadHolding", "TurnLeft"),
+    ("Maneuvrability::roadHolding", "TurnRight"),
+    ("Lighting::headlampControl", "ToggleHeadlights"),
+    ("Lighting::indicatorControl", "TurnLeft"),
+    ("Lighting::indicatorControl", "TurnRight"),
+    ("Lighting::indicatorControl", "Brake"),
+    ("Lighting::lampDrive", "ToggleHeadlights"),
+    ("Lighting::lampDrive", "TurnLeft"),
+    ("Lighting::lampDrive", "TurnRight"),
+    ("Lighting::lampDrive", "Brake"),
+    ("WindshieldCleaning::wipeControl", "CleanWindshield"),
+    ("WindshieldCleaning::wipeSweep", "CleanWindshield"),
+    ("Climate::cabinTemperature", "AdjustClimate"),
+    ("Entertainment::mediaPlayback", "PlayMedia"),
+    ("DriverFeedback::driverInformation", "ChangeGear"),
+    ("DriverFeedback::driverInformation", "Accelerate"),
+    ("DriverFeedback::driverInformation", "ToggleHeadlights"),
+    ("DriverFeedback::driverInformation", "AdjustClimate"),
+    ("DriverFeedback::driverInformation", "Charge"),
+    ("Security::powerControl", "StartVehicle"),
+    ("Security::powerControl", "StopVehicle"),
+    ("Security::doorControl", "Lock"),
+    ("SpeedControl::torqueArbitration", "EmergencyStop"),
+    ("SpeedControl::regenBlending", "EmergencyStop"),
+    ("Lighting::indicatorControl", "EmergencyStop"),
+    ("Lighting::lampDrive", "EmergencyStop"),
+}
+
+
+def test_derived_entity_refines_are_the_phase_a_baseline():
+    elements = _load().elements
+    got = {
+        (elements[n].parent_id.split("::")[-1] + "::" + elements[n].name, elements[u].name)
+        for n, ucs in _entity_refines(elements).items()
+        for u in ucs
+    }
+    assert got == ENTITY_REFINES
+
+
+def test_no_explicit_entity_refines():
+    elements = _load().elements
+    _, entities = _functions_and_entities(elements)
+    ends = {e.id for e in entities}
+    explicit = [
+        e.id for e in elements.values()
+        if e.kind == ArtifactKind.DEPENDENCY
+        and "refine" in (e.metadata_keywords or [])
+        and e.source_id in ends
+    ]
+    assert explicit == []
 
 
 def test_every_entity_refines_a_use_case():
