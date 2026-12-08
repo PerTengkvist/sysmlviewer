@@ -345,7 +345,7 @@ The body has no function parts allocated to it, so no use case leads to it, and 
 
 The step links of section 1 are written once, and the viewer draws the result in three ways. All of them are views of the electric car, declared in `FunctionTraceability`, and each is an ordinary view: which picture you get depends on the view type and on what it exposes. None of them has a layout file, so nothing needs to be saved for them to look right.
 
-**The matrix** answers "which function parts does each use case use?". A `GridView` that exposes use cases and no requirements is the realization matrix: one row per use case, one column per function part (grouped under its function), and a filled cell where the use case is realized by the part. The toolbar has two switches. **Use cases** or **Steps** sets the rows: with Steps, every use case is followed by its steps, and a system step nobody realizes is marked. **Function nodes** or **Logical parts** sets the columns: with Logical parts, a cell is filled where a function part allocated to that logical part realizes the use case.
+**The matrix** answers "which function parts does each use case use?". A `GridView` that exposes use cases and no requirements is the realization matrix: one row per use case, one column per function part (grouped under its function), and a filled cell where the use case is realized by the part. The toolbar has two switches. **Use cases** or **Steps** sets the rows: with Steps, every use case is followed by its system steps, and a system step nobody realizes is marked. **Function nodes** or **Logical parts** sets the columns: with Logical parts, a cell is filled where a function part allocated to that logical part realizes the use case.
 
 ```mermaid
 flowchart LR
@@ -428,4 +428,4 @@ view StartVehicleRealizationView : ActionFlowView {
 }
 ```
 
-The defaults need no layout, and none of these views has a layout file. A choice is saved for a view only when the user makes it: in the activity view the lane mode (white box, logical or black box) and the order and width of the lanes, and in the matrix the rows (use cases or steps) and the columns (function nodes or logical parts). The view type and the chain follow from the exposes alone.
+The defaults need no layout, and none of these views has a layout file. A choice is saved for a view only when the user makes it: in the activity view the lane mode (white box, logical or black box) and the order and width of the lanes, and in the matrix the rows (use cases or steps) and the columns (function nodes or logical parts). The diagram mode and the chain follow from the view type and the exposes.
