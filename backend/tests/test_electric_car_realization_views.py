@@ -215,3 +215,84 @@ def test_matrix_has_no_unmarked_system_step(car):
     payload = view(car, "UseCaseRealizationMatrix")
     assert payload["realization"]["findings"] == []
     assert not any(f["code"] == "unrealized-system-step" for f in payload["realization"]["findings"])
+
+
+# -- step 16: the realization chains ---------------------------------------------------------
+
+# Columns of the chain views, frozen from derive_realization on the model of phase A. The plan
+# names the function of the cluster "DriverInformation"; it is DriverFeedback (decision B3),
+# and driverInformation is its function node.
+CHAINS = {
+    "StartVehicleChainView": {
+        "useCase": ["Driving::StartVehicle"],
+        "function": ["Functions::Security", "Functions::DriverFeedback"],
+        "node": [
+            "Functions::Security::authenticate",
+            "Functions::Security::immobilizer",
+            "Functions::Security::powerControl",
+            "Functions::DriverFeedback::driverInformation",
+        ],
+        "part": ["LogicalArchitecture::Car::vehicleController", "LogicalArchitecture::Car::instrumentCluster"],
+    },
+    "BrakeChainView": {
+        "useCase": ["Driving::Brake"],
+        "function": ["Functions::SpeedControl", "Functions::Lighting"],
+        "node": [
+            "Functions::SpeedControl::torqueArbitration",
+            "Functions::SpeedControl::regenBlending",
+            "Functions::SpeedControl::frictionBraking",
+            "Functions::Lighting::indicatorControl",
+            "Functions::Lighting::lampDrive",
+        ],
+        "part": [
+            "LogicalArchitecture::Car::driveController",
+            "LogicalArchitecture::Car::bodyController",
+            "LogicalArchitecture::Car::frictionBrakes",
+            "LogicalArchitecture::Car::lamps",
+        ],
+    },
+    "SecurityChainView": {
+        "useCase": [
+            "Driving::StartVehicle", "Driving::StopVehicle", "Driving::Drive", "Driving::Park",
+            "Managing::Unlock", "Managing::Lock", "Managing::OpenDoor", "Managing::CloseDoor",
+            "Managing::OpenWindow", "Managing::CloseWindow",
+        ],
+        "function": ["Functions::Security"],
+        "node": [
+            f"Functions::Security::{n}"
+            for n in ("authenticate", "immobilizer", "powerControl", "wakeUp", "lockControl", "doorControl", "windowControl")
+        ],
+        "part": ["LogicalArchitecture::Car::vehicleController", "LogicalArchitecture::Car::bodyController"],
+    },
+}
+
+
+@pytest.mark.parametrize("name", CHAINS)
+def test_chain_view_draws_the_realization_chain(car, name):
+    payload = view(car, name)
+    assert payload["diagramMode"] == "realizationChain"
+    assert payload.get("modeError") is None
+
+
+@pytest.mark.parametrize("name", CHAINS)
+def test_chain_columns_are_the_frozen_ones(car, name):
+    roles: dict[str, set[str]] = {}
+    for eid, role in view(car, name)["chainRoles"].items():
+        roles.setdefault(role, set()).add(eid)
+    expected = {role: {i if role != "useCase" else f"UseCases::{i}" for i in ids} for role, ids in CHAINS[name].items()}
+    assert roles == expected
+
+
+def test_start_vehicle_chain_edges(car):
+    edges = {(e["source"], e["target"], e["kind"]) for e in view(car, "StartVehicleChainView")["chainEdges"]}
+    uc = "UseCases::Driving::StartVehicle"
+    vc, ic = "LogicalArchitecture::Car::vehicleController", "LogicalArchitecture::Car::instrumentCluster"
+    assert edges == {
+        ("Functions::Security", uc, "refine"),
+        ("Functions::DriverFeedback", uc, "refine"),
+        *(("Functions::Security", f"Functions::Security::{n}", "owns") for n in ("authenticate", "immobilizer", "powerControl")),
+        ("Functions::DriverFeedback", "Functions::DriverFeedback::driverInformation", "owns"),
+        *((f"Functions::Security::{n}", vc, "allocate") for n in ("authenticate", "immobilizer", "powerControl")),
+        ("Functions::DriverFeedback::driverInformation", ic, "allocate"),
+    }
+

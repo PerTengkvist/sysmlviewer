@@ -832,4 +832,19 @@ package FunctionTraceability {
     expose UseCases;
     expose Functions;
   }
+
+  view StartVehicleChainView : AllocationView {
+    doc /* Realization chain of StartVehicle: the functions that realize the use case, their functional entities and the logical parts the entities are allocated to. Security checks the key and releases the immobilizer and the high voltage; DriverFeedback shows Ready on the instrument cluster. */
+    expose UseCases::Driving::StartVehicle;
+  }
+
+  view BrakeChainView : AllocationView {
+    doc /* Realization chain of Brake: SpeedControl decelerates the car and Lighting lights the brake lamps, through their functional entities and the logical parts they are allocated to. */
+    expose UseCases::Driving::Brake;
+  }
+
+  view SecurityChainView : AllocationView {
+    doc /* Realization chain of the Security function, read from the function: the use cases it realizes, including Drive and Park through the use cases they include, and its functional entities and logical parts. */
+    expose Functions::Security;
+  }
 }

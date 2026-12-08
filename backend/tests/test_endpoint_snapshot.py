@@ -400,6 +400,9 @@ ACCEPTED_DIFFS |= ec_realization_lines()
 # additive: one element id per view, in the project and in functions.sysml.
 _PHASE_C_VIEWS = [
     "UseCaseRealizationMatrix",
+    "StartVehicleChainView",
+    "BrakeChainView",
+    "SecurityChainView",
 ]
 for _view in _PHASE_C_VIEWS:
     for _scope in ("project:examples/electric_car",
