@@ -814,8 +814,9 @@ package FunctionTraceability {
   #refine dependency from Functions::DriverFeedback::cabinStatusFlow::showSetpoint to UseCases::Managing::AdjustClimate::showSetpoint;
   #refine dependency from Functions::DriverFeedback::chargeStatusFlow::showStateOfCharge to UseCases::Managing::Charge::reportCharge;
   #refine dependency from Functions::DriverFeedback::chargeStatusFlow::showFinalCharge to UseCases::Managing::Charge::endSession;
-  // Security power control, last: the order of the links is the order of the causes in the
-  // failure reports, and the start and stop of the car list the indications before the power.
+  // Security power control, last: the order of these links decides the JSON --fail chains of
+  // vehicleEcu and vehicleControlSw and the order of the children of StartVehicle and
+  // StopVehicle in the dependency tree, which list the indications before the power.
   #refine dependency from Functions::Security::startFlow::readStartRequest to UseCases::Driving::StartVehicle::pressStart;
   #refine dependency from Functions::Security::startFlow::switchOnHighVoltage to UseCases::Driving::StartVehicle::showReady;
   #refine dependency from Functions::Security::startFlow::enableDrive to UseCases::Driving::StartVehicle::showReady;
