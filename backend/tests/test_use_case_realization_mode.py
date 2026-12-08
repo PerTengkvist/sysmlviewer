@@ -390,9 +390,10 @@ def test_electric_car_copy_with_a_use_case_flow_is_reasonable(tmp_path: Path):
     real = start["flowRealization"]
     assert real["useCaseId"] == "UseCases::Driving::StartVehicle"
     uc = "UseCases::Driving::StartVehicle"
-    # The system steps; the white box leaves out what realizes the actor step pressStart.
+    # The system steps, and readStartRequest that realizes the actor step pressStart.
     sec, fb = "Functions::Security::startFlow", "Functions::DriverFeedback::powerModeFlow"
     assert real["stepRealizers"] == {
+        f"{uc}::pressStart": [f"{sec}::readStartRequest"],
         f"{uc}::checkKey": [f"{sec}::checkKeyInCabin"],
         f"{uc}::showReady": [
             f"{sec}::releaseImmobilizer",
