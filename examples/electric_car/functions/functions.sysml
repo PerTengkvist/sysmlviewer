@@ -847,4 +847,109 @@ package FunctionTraceability {
     doc /* Realization chain of the Security function, read from the function: the use cases it realizes, including Drive and Park through the use cases they include, and its functional entities and logical parts. */
     expose Functions::Security;
   }
+
+  view StartVehicleRealizationView : ActionFlowView {
+    doc /* White-box activity of StartVehicle (UC001): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::StartVehicle;
+  }
+
+  view StopVehicleRealizationView : ActionFlowView {
+    doc /* White-box activity of StopVehicle (UC002): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::StopVehicle;
+  }
+
+  view ChangeGearRealizationView : ActionFlowView {
+    doc /* White-box activity of ChangeGear (UC003): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::ChangeGear;
+  }
+
+  view TurnLeftRealizationView : ActionFlowView {
+    doc /* White-box activity of TurnLeft (UC004): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::TurnLeft;
+  }
+
+  view TurnRightRealizationView : ActionFlowView {
+    doc /* White-box activity of TurnRight (UC005): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::TurnRight;
+  }
+
+  view BrakeRealizationView : ActionFlowView {
+    doc /* White-box activity of Brake (UC006): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::Brake;
+  }
+
+  view AccelerateRealizationView : ActionFlowView {
+    doc /* White-box activity of Accelerate (UC007): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::Accelerate;
+  }
+
+  view EmergencyStopRealizationView : ActionFlowView {
+    doc /* White-box activity of EmergencyStop (UC008): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::EmergencyStop;
+  }
+
+  view CleanWindshieldRealizationView : ActionFlowView {
+    doc /* White-box activity of CleanWindshield (UC009): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::CleanWindshield;
+  }
+
+  view ToggleHeadlightsRealizationView : ActionFlowView {
+    doc /* White-box activity of ToggleHeadlights (UC010): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Driving::ToggleHeadlights;
+  }
+
+  view DriveRealizationView : ActionFlowView {
+    doc /* White-box activity of Drive (UC011): the driver's own steps, and a call to the realization view of each use case it includes (StartVehicle, ChangeGear, Accelerate, TurnLeft, TurnRight and Brake). Drive is a composite, so what realizes it is what its included use cases are realized by, one lane per functional entity. */
+    expose UseCases::Driving::Drive;
+  }
+
+  view ParkRealizationView : ActionFlowView {
+    doc /* White-box activity of Park (UC012): the driver's own steps, and a call to the realization view of each use case it includes (StopVehicle and Lock). Park is a composite, so what realizes it is what its included use cases are realized by, one lane per functional entity. */
+    expose UseCases::Driving::Park;
+  }
+
+  view UnlockRealizationView : ActionFlowView {
+    doc /* White-box activity of Unlock (UC013): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::Unlock;
+  }
+
+  view LockRealizationView : ActionFlowView {
+    doc /* White-box activity of Lock (UC014): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::Lock;
+  }
+
+  view OpenDoorRealizationView : ActionFlowView {
+    doc /* White-box activity of OpenDoor (UC015): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::OpenDoor;
+  }
+
+  view CloseDoorRealizationView : ActionFlowView {
+    doc /* White-box activity of CloseDoor (UC016): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::CloseDoor;
+  }
+
+  view OpenWindowRealizationView : ActionFlowView {
+    doc /* White-box activity of OpenWindow (UC017): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::OpenWindow;
+  }
+
+  view CloseWindowRealizationView : ActionFlowView {
+    doc /* White-box activity of CloseWindow (UC018): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::CloseWindow;
+  }
+
+  view AdjustClimateRealizationView : ActionFlowView {
+    doc /* White-box activity of AdjustClimate (UC019): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::AdjustClimate;
+  }
+
+  view PlayMediaRealizationView : ActionFlowView {
+    doc /* White-box activity of PlayMedia (UC020): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::PlayMedia;
+  }
+
+  view ChargeRealizationView : ActionFlowView {
+    doc /* White-box activity of Charge (UC021): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system. */
+    expose UseCases::Managing::Charge;
+  }
 }

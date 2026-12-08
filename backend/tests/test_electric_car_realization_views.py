@@ -296,3 +296,82 @@ def test_start_vehicle_chain_edges(car):
         ("Functions::DriverFeedback::driverInformation", ic, "allocate"),
     }
 
+
+
+# -- step 17: the white-box activity of every use case ----------------------------------------
+
+from test_electric_car_realization import REALIZATION  # noqa: E402  (the frozen step table)
+
+INCLUDED = {
+    "Drive": ["StartVehicle", "ChangeGear", "Accelerate", "TurnLeft", "TurnRight", "Brake"],
+    "Park": ["StopVehicle", "Lock"],
+}
+
+
+def realization_view(name: str) -> str:
+    return f"{name}RealizationView"
+
+
+def test_every_use_case_has_a_realization_view(car):
+    for name in LANES:
+        meta = view(car, realization_view(name))["view"]
+        assert meta["typeRef"] == "ActionFlowView", name
+        assert meta["rootArtifactId"] == uc_id(name), name
+    # Exactly one per use case, none for anything else.
+    source = (ROOT / "functions" / "functions.sysml").read_text(encoding="utf-8")
+    declared = re.findall(r"view (\w+RealizationView) : ActionFlowView", source)
+    assert sorted(declared) == sorted(realization_view(n) for n in LANES)
+
+
+@pytest.mark.parametrize("name", list(LANES))
+def test_realization_view_is_the_white_box_activity(car, name):
+    payload = view(car, realization_view(name))
+    assert payload["diagramMode"] == "useCaseRealization"
+    assert payload.get("modeError") is None
+    assert payload["exposeRootIds"] == [uc_id(name)]
+
+
+@pytest.mark.parametrize("name", [n for n in LANES if n not in COMPOSITE])
+def test_realization_view_has_the_table_rows_and_no_unrealized_step(car, name):
+    real = view(car, realization_view(name))["flowRealization"]
+    assert real["inScope"] is True
+    assert real["unrealizedSteps"] == []
+    uc = uc_id(name)
+    assert real["stepRealizers"] == {
+        f"{uc}::{step}": realizers for step, realizers in REALIZATION[name].items()
+    }
+
+
+@pytest.mark.parametrize("name", list(LANES))
+def test_realization_view_lanes_are_the_frozen_ones(car, name):
+    payload = view(car, realization_view(name))
+    assert payload["laneTargets"] == {k: [v] for k, v in lane_nodes(name).items()}
+
+
+def test_start_vehicle_lanes(car):
+    """Plan step 17, test 3: the nodes of StartVehicle and the parts they sit on."""
+    payload = view(car, "StartVehicleRealizationView")
+    vc, ic = "LogicalArchitecture::Car::vehicleController", "LogicalArchitecture::Car::instrumentCluster"
+    assert payload["laneTargets"] == {
+        "Functions::Security::powerControl": [vc],
+        "Functions::Security::authenticate": [vc],
+        "Functions::Security::immobilizer": [vc],
+        "Functions::DriverFeedback::driverInformation": [ic],
+    }
+    real = payload["flowRealization"]
+    assert real["actorSteps"] == {"UseCases::Driving::StartVehicle::pressStart": "UseCases::Driving::StartVehicle::Driver"}
+
+
+@pytest.mark.parametrize("name", list(INCLUDED))
+def test_composite_realization_view_calls_the_included_use_cases(car, name):
+    calls = view(car, realization_view(name))["flowRealization"]["calls"]
+    assert [c["calledUseCaseId"] for c in calls] == [uc_id(n) for n in INCLUDED[name]]
+    # A call leads on to the realization view of the use case it calls.
+    assert [c["viewId"] for c in calls] == [f"{FT}::{realization_view(n)}" for n in INCLUDED[name]]
+
+
+def test_the_new_views_have_no_layout_file_of_their_own():
+    """Plan 1 B12: the lane order is saved only when a user changes it."""
+    saved = {p.stem for p in (ROOT / "views").glob("*.json")}
+    new = {"UseCaseRealizationMatrix", *CHAINS, *(realization_view(n) for n in LANES)}
+    assert saved & new == set()
