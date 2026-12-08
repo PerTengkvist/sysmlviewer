@@ -826,4 +826,10 @@ package FunctionTraceability {
   #refine dependency from Functions::Security::stopFlow::disableDrive to UseCases::Driving::StopVehicle::shutDown;
   #refine dependency from Functions::Security::stopFlow::switchOffHighVoltage to UseCases::Driving::StopVehicle::shutDown;
   #refine dependency from Functions::Security::stopFlow::keepReady to UseCases::Driving::StopVehicle::askForPark;
+
+  view UseCaseRealizationMatrix : GridView {
+    doc /* Realization matrix: the use cases (rows, expandable to their system steps) against the functional entities (columns). A filled cell is a realization derived from the step links; a hollow cell is linked only by a «refine» written at use case level, and none is in this model. Drive and Park are composites and show what the use cases they include realize. */
+    expose UseCases;
+    expose Functions;
+  }
 }

@@ -1,0 +1,217 @@
+"""The electric car shows its realization: matrix, chains and white-box activities (plan 2, phase C).
+
+Views of `FunctionTraceability`: `UseCaseRealizationMatrix` (GridView), one chain view per
+selected use case or function (AllocationView) and a `<UseCase>RealizationView`
+(ActionFlowView) for each of the 21 use cases. The expected columns and lanes are frozen
+from `derive_realization` on the model of phase A (`LANES`, `NODES`), not copied from the plan.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+from adapters.api.static_paths import resolve_repo_root
+from domain.models import ArtifactKind
+from helpers import open_example_copy
+
+ROOT = resolve_repo_root() / "examples" / "electric_car"
+FT = "FunctionTraceability"
+UC = "UseCases"
+DRIVING = {
+    "StartVehicle", "StopVehicle", "ChangeGear", "TurnLeft", "TurnRight", "Brake", "Accelerate",
+    "EmergencyStop", "CleanWindshield", "ToggleHeadlights", "Drive", "Park",
+}
+MANAGING = {
+    "Unlock", "Lock", "OpenDoor", "CloseDoor", "OpenWindow", "CloseWindow", "AdjustClimate",
+    "PlayMedia", "Charge",
+}
+COMPOSITE = {"Drive", "Park"}
+
+
+def uc_id(name: str) -> str:
+    return f"{UC}::{'Driving' if name in DRIVING else 'Managing'}::{name}"
+
+
+# Function node -> logical part, per use case: the lanes of the white-box activity (nodes)
+# and of the logical one (parts). Frozen from derive_realization on the model of phase A.
+LANES: dict[str, dict[str, str]] = {
+    "StartVehicle": {
+        "Security::powerControl": "Car::vehicleController",
+        "Security::authenticate": "Car::vehicleController",
+        "Security::immobilizer": "Car::vehicleController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "StopVehicle": {
+        "Security::powerControl": "Car::vehicleController",
+        "Security::immobilizer": "Car::vehicleController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "ChangeGear": {
+        "Maneuvrability::gearSelection": "Car::driveController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "TurnLeft": {
+        "Maneuvrability::steeringControl": "Car::driveController",
+        "Maneuvrability::roadHolding": "Car::suspension",
+        "Lighting::indicatorControl": "Car::bodyController",
+        "Lighting::lampDrive": "Car::lamps",
+    },
+    "TurnRight": {
+        "Maneuvrability::steeringControl": "Car::driveController",
+        "Maneuvrability::roadHolding": "Car::suspension",
+        "Lighting::indicatorControl": "Car::bodyController",
+        "Lighting::lampDrive": "Car::lamps",
+    },
+    "Brake": {
+        "SpeedControl::torqueArbitration": "Car::driveController",
+        "SpeedControl::regenBlending": "Car::driveController",
+        "SpeedControl::frictionBraking": "Car::frictionBrakes",
+        "Lighting::indicatorControl": "Car::bodyController",
+        "Lighting::lampDrive": "Car::lamps",
+    },
+    "Accelerate": {
+        "SpeedControl::torqueArbitration": "Car::driveController",
+        "SpeedControl::tractionDrive": "Car::engine",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "EmergencyStop": {
+        "SpeedControl::torqueArbitration": "Car::driveController",
+        "SpeedControl::frictionBraking": "Car::frictionBrakes",
+        "SpeedControl::regenBlending": "Car::driveController",
+        "Lighting::indicatorControl": "Car::bodyController",
+        "Lighting::lampDrive": "Car::lamps",
+    },
+    "CleanWindshield": {
+        "WindshieldCleaning::wipeControl": "Car::bodyController",
+        "WindshieldCleaning::wipeSweep": "Car::wipers",
+    },
+    "ToggleHeadlights": {
+        "Lighting::headlampControl": "Car::bodyController",
+        "Lighting::lampDrive": "Car::lamps",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "Drive": {
+        "Security::authenticate": "Car::vehicleController",
+        "Security::immobilizer": "Car::vehicleController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+        "Security::powerControl": "Car::vehicleController",
+        "Maneuvrability::gearSelection": "Car::driveController",
+        "SpeedControl::torqueArbitration": "Car::driveController",
+        "SpeedControl::tractionDrive": "Car::engine",
+        "SpeedControl::regenBlending": "Car::driveController",
+        "SpeedControl::frictionBraking": "Car::frictionBrakes",
+        "Lighting::indicatorControl": "Car::bodyController",
+        "Lighting::lampDrive": "Car::lamps",
+        "Maneuvrability::steeringControl": "Car::driveController",
+        "Maneuvrability::roadHolding": "Car::suspension",
+    },
+    "Park": {
+        "Security::immobilizer": "Car::vehicleController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+        "Security::powerControl": "Car::vehicleController",
+        "Security::authenticate": "Car::vehicleController",
+        "Security::lockControl": "Car::bodyController",
+        "Security::doorControl": "Car::bodyController",
+    },
+    "Unlock": {
+        "Security::authenticate": "Car::vehicleController",
+        "Security::lockControl": "Car::bodyController",
+        "Security::wakeUp": "Car::vehicleController",
+    },
+    "Lock": {
+        "Security::authenticate": "Car::vehicleController",
+        "Security::lockControl": "Car::bodyController",
+        "Security::doorControl": "Car::bodyController",
+    },
+    "OpenDoor": {
+        "Security::doorControl": "Car::bodyController",
+        "Security::lockControl": "Car::bodyController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "CloseDoor": {
+        "Security::doorControl": "Car::bodyController",
+        "Security::lockControl": "Car::bodyController",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "OpenWindow": {
+        "Security::windowControl": "Car::bodyController",
+    },
+    "CloseWindow": {
+        "Security::windowControl": "Car::bodyController",
+    },
+    "AdjustClimate": {
+        "Climate::cabinTemperature": "Car::climateSystem",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+    "PlayMedia": {
+        "Entertainment::mediaPlayback": "Car::entertainmentSystem",
+    },
+    "Charge": {
+        "Charging::chargeConnection": "Car::chargeInlet",
+        "Charging::chargeSession": "Car::battery",
+        "Charging::energyStorage": "Car::battery",
+        "DriverFeedback::driverInformation": "Car::instrumentCluster",
+    },
+}
+
+
+def lane_nodes(name: str) -> dict[str, str]:
+    return {f"Functions::{n}": f"LogicalArchitecture::{p}" for n, p in LANES[name].items()}
+
+
+@pytest.fixture(scope="module")
+def car(tmp_path_factory):
+    """The example opened from a copy (a view may be rendered, nothing is written into examples/)."""
+    _, project, service = open_example_copy(ROOT, tmp_path_factory.mktemp("car"))
+    return project, service
+
+
+def view(car, name: str) -> dict:
+    project, service = car
+    return service.get_view(project.id, f"{FT}::{name}")
+
+
+# -- step 15: the matrix ------------------------------------------------------------------
+
+
+def test_matrix_view_is_a_realization_matrix(car):
+    payload = view(car, "UseCaseRealizationMatrix")
+    assert payload["diagramMode"] == "realizationMatrix"
+    assert payload.get("modeError") is None
+    assert payload["exposeRootIds"] == ["UseCases", "Functions"]  # no requirements (plan 1 R6)
+
+
+def test_matrix_rows_are_the_21_use_cases(car):
+    payload = view(car, "UseCaseRealizationMatrix")
+    rows = {k for k, e in payload["semantic"].items() if e["kind"] == "useCase"}
+    assert rows == {uc_id(n) for n in LANES}
+    assert len(rows) == 21
+    # 19 leaves are in scope; Drive and Park are composites reached through their includes.
+    assert set(payload["realization"]["inScope"]) == {uc_id(n) for n in LANES if n not in COMPOSITE}
+
+
+def test_matrix_columns_are_the_25_function_nodes(car):
+    payload = view(car, "UseCaseRealizationMatrix")
+    nodes = payload["matrixColumns"]["nodes"]
+    assert len(nodes) == 25
+    # Every node serves some use case, so the columns are exactly the nodes of the lanes.
+    assert {n["id"] for n in nodes} == {f"Functions::{n}" for lanes in LANES.values() for n in lanes}
+    for n in nodes:
+        assert n["functionId"] == n["id"].rsplit("::", 1)[0]
+
+
+def test_matrix_has_one_cell_per_pair_of_the_frozen_set(car):
+    payload = view(car, "UseCaseRealizationMatrix")
+    cells = {uc: set(info["nodes"]) for uc, info in payload["realization"]["useCases"].items()}
+    assert {uc: cells[uc] for uc in (uc_id(n) for n in LANES)} == {
+        uc_id(n): set(lane_nodes(n)) for n in LANES
+    }
+
+
+def test_matrix_has_no_unmarked_system_step(car):
+    payload = view(car, "UseCaseRealizationMatrix")
+    assert payload["realization"]["findings"] == []
+    assert not any(f["code"] == "unrealized-system-step" for f in payload["realization"]["findings"])

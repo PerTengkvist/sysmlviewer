@@ -396,6 +396,16 @@ ACCEPTED_DIFFS.add(f"{_REALIZATION_FILE}: key added")
 # step in endpoint_snapshot_ec_realization.py.
 ACCEPTED_DIFFS |= ec_realization_lines()
 
+# Plan 2, phase C: the views that show the realization (FunctionTraceability). Purely
+# additive: one element id per view, in the project and in functions.sysml.
+_PHASE_C_VIEWS = [
+    "UseCaseRealizationMatrix",
+]
+for _view in _PHASE_C_VIEWS:
+    for _scope in ("project:examples/electric_car",
+                   "file:examples/electric_car/functions/functions.sysml"):
+        ACCEPTED_DIFFS.add(f"{_scope}: element id added 'FunctionTraceability::{_view}'")
+
 _LINE_PREFIX = re.compile(r"^line \d+: ")
 
 
