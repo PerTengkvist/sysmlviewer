@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { exampleProjectFile, openProject } from './helpers/diagram'
 
 /**
@@ -40,8 +40,23 @@ async function realizedLanes(page: Page): Promise<string[]> {
     .filter((id) => id !== 'system')
 }
 
-test.beforeEach(async ({ page }) => {
-  await openProject(page, exampleProjectFile('electric_car'))
+let projectId = ''
+
+/** The lane mode and order are saved per view when the user changes them: start every test clean. */
+async function saveLayout(request: APIRequestContext, layout: unknown) {
+  const res = await request.patch(`/api/projects/${projectId}/visualization`, {
+    data: { viewId: VIEW, structureNotation: 'sysmlv2', useCaseRealizationLayout: layout },
+  })
+  expect(res.ok(), await res.text()).toBeTruthy()
+}
+
+test.afterEach(async ({ request }) => {
+  await saveLayout(request, null)
+})
+
+test.beforeEach(async ({ page, request }) => {
+  projectId = await openProject(page, exampleProjectFile('electric_car'))
+  await saveLayout(request, null)
   await page.goto(`/?view=${encodeURIComponent(VIEW)}`)
   await expect(page.locator('.react-flow__node-lane').first()).toBeVisible({ timeout: 60_000 })
 })

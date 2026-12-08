@@ -9,13 +9,11 @@ from `derive_realization` on the model of phase A (`LANES`, `NODES`), not copied
 from __future__ import annotations
 
 import re
-import shutil
-from pathlib import Path
 
 import pytest
 from adapters.api.static_paths import resolve_repo_root
-from domain.models import ArtifactKind
 from helpers import open_example_copy
+from test_electric_car_realization import REALIZATION  # the frozen step table
 
 ROOT = resolve_repo_root() / "examples" / "electric_car"
 FT = "FunctionTraceability"
@@ -208,16 +206,17 @@ def test_matrix_columns_are_the_25_function_nodes(car):
 
 def test_matrix_has_one_cell_per_pair_of_the_frozen_set(car):
     payload = view(car, "UseCaseRealizationMatrix")
-    cells = {uc: set(info["nodes"]) for uc, info in payload["realization"]["useCases"].items()}
-    assert {uc: cells[uc] for uc in (uc_id(n) for n in LANES)} == {
+    cells = {uc: info["nodes"] for uc, info in payload["realization"]["useCases"].items()}
+    assert {uc: set(cells[uc]) for uc in (uc_id(n) for n in LANES)} == {
         uc_id(n): set(lane_nodes(n)) for n in LANES
     }
+    # Every cell is filled (derived from a step link); none is hollow (only an explicit refine).
+    assert {p for uc in LANES for p in cells[uc_id(uc)].values()} == {"step"}
 
 
 def test_matrix_has_no_unmarked_system_step(car):
     payload = view(car, "UseCaseRealizationMatrix")
     assert payload["realization"]["findings"] == []
-    assert not any(f["code"] == "unrealized-system-step" for f in payload["realization"]["findings"])
 
 
 # -- step 16: the realization chains ---------------------------------------------------------
@@ -300,10 +299,7 @@ def test_start_vehicle_chain_edges(car):
     }
 
 
-
 # -- step 17: the white-box activity of every use case ----------------------------------------
-
-from test_electric_car_realization import REALIZATION  # noqa: E402  (the frozen step table)
 
 INCLUDED = {
     "Drive": ["StartVehicle", "ChangeGear", "Accelerate", "TurnLeft", "TurnRight", "Brake"],

@@ -343,9 +343,9 @@ The body has no function parts allocated to it, so no use case leads to it, and 
 
 #### Viewing the realization
 
-The step links of the previous section are written once, and the viewer draws the result in three ways. All of them are views of the electric car, declared in `FunctionTraceability`, and each is an ordinary view: which picture you get depends on the view type and on what it exposes. None of them has a layout file, so nothing needs to be saved for them to look right.
+The step links of section 1 are written once, and the viewer draws the result in three ways. All of them are views of the electric car, declared in `FunctionTraceability`, and each is an ordinary view: which picture you get depends on the view type and on what it exposes. None of them has a layout file, so nothing needs to be saved for them to look right.
 
-**The matrix** answers "which function parts does each use case use?". A `GridView` that exposes use cases and no requirements is the realization matrix: one row per use case, one column per function part (grouped under its function), and a filled cell where the use case is realized by the part. Open a use case row to see its system steps and which of them nobody realizes.
+**The matrix** answers "which function parts does each use case use?". A `GridView` that exposes use cases and no requirements is the realization matrix: one row per use case, one column per function part (grouped under its function), and a filled cell where the use case is realized by the part. The toolbar has two switches. **Use cases** or **Steps** sets the rows: with Steps, every use case is followed by its steps, and a system step nobody realizes is marked. **Function nodes** or **Logical parts** sets the columns: with Logical parts, a cell is filled where a function part allocated to that logical part realizes the use case.
 
 ```mermaid
 flowchart LR
@@ -375,7 +375,7 @@ view UseCaseRealizationMatrix : GridView {
 }
 ```
 
-**The chain** follows one use case, or one function, from end to end. An `AllocationView` whose roots are use cases, functions or packages of use cases, and which allocates nothing itself, draws four columns: the use case, the functions that realize it, their function parts, and the logical parts those are allocated to. With a function as the root, the chain runs the other way: the function, the use cases it realizes, and its parts.
+**The chain** follows one use case, or one function, from end to end. An `AllocationView` whose roots are use cases, functions or packages of use cases, and which allocates nothing itself, draws four columns: the use case, the functions that realize it, their function parts, and the logical parts those are allocated to. With a function as the root, the chain runs the other way: the function, the use cases it realizes, and its function parts and logical parts.
 
 ```mermaid
 flowchart LR
@@ -407,13 +407,16 @@ flowchart LR
   subgraph Driver
     press["pressStart"]
   end
+  subgraph powerControl
+    read["readStartRequest"]
+  end
   subgraph authenticate
     check["checkKeyInCabin"]
   end
   subgraph immobilizer
     release["releaseImmobilizer"]
   end
-  press --> check --> release
+  press --> read --> check --> release
 ```
 
 Each of the 21 use cases has such a view, named after it: [`StartVehicleRealizationView`](../../examples/electric_car/functions/docs/FunctionTraceability.StartVehicleRealizationView.md), [`DriveRealizationView`](../../examples/electric_car/functions/docs/FunctionTraceability.DriveRealizationView.md) and so on.
@@ -425,4 +428,4 @@ view StartVehicleRealizationView : ActionFlowView {
 }
 ```
 
-The lane order is the only thing a user can change in the activity view, and it is saved only when they do. The mode, chain and matrix choices follow from the exposes and need no settings.
+The defaults need no layout, and none of these views has a layout file. A choice is saved for a view only when the user makes it: in the activity view the lane mode (white box, logical or black box) and the order and width of the lanes, and in the matrix the rows (use cases or steps) and the columns (function nodes or logical parts). The view type and the chain follow from the exposes alone.
