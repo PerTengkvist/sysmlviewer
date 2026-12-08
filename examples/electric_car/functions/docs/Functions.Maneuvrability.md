@@ -9,9 +9,7 @@ Part of `Functions`.
 - Depends on `Security` («Authorize»).
 - Depends on `SpeedControl` («Stability»).
 - `Lighting` depends on this («Indicate»).
-- Refines `ChangeGear`.
-- Refines `TurnLeft`.
-- Refines `TurnRight`.
+- Realizes (derived): `ChangeGear`, `TurnLeft`, `TurnRight`.
 
 ## Diagrams
 

@@ -7,8 +7,7 @@ Part of `Security`.
 ## Relations
 
 - Allocated to `vehicleController`.
-- Refines `StartVehicle`.
-- Refines `StopVehicle`.
+- Realizes (derived): `StartVehicle`, `StopVehicle`.
 
 ## Diagrams
 

@@ -7,9 +7,7 @@ Part of `Security`.
 ## Relations
 
 - Allocated to `bodyController`.
-- Refines `OpenDoor`.
-- Refines `CloseDoor`.
-- Refines `Lock`.
+- Realizes (derived): `Lock`, `OpenDoor`, `CloseDoor`.
 
 ## Diagrams
 

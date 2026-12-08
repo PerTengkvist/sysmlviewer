@@ -7,8 +7,7 @@ Part of `Security`.
 ## Relations
 
 - Allocated to `bodyController`.
-- Refines `OpenWindow`.
-- Refines `CloseWindow`.
+- Realizes (derived): `OpenWindow`, `CloseWindow`.
 
 ## Diagrams
 

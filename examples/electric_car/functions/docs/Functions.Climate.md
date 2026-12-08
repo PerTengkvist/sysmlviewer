@@ -7,7 +7,7 @@ Part of `Functions`.
 ## Relations
 
 - Depends on `Charging` («Energy»).
-- Refines `AdjustClimate`.
+- Realizes (derived): `AdjustClimate`.
 
 ## Diagrams
 

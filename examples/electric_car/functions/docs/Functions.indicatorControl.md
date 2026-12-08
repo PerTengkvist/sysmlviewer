@@ -7,10 +7,7 @@ Part of `Lighting`.
 ## Relations
 
 - Allocated to `bodyController`.
-- Refines `TurnLeft`.
-- Refines `TurnRight`.
-- Refines `Brake`.
-- Refines `EmergencyStop`.
+- Realizes (derived): `TurnLeft`, `TurnRight`, `Brake`, `EmergencyStop`.
 
 ## Diagrams
 

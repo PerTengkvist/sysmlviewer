@@ -7,8 +7,7 @@ Part of `SpeedControl`.
 ## Relations
 
 - Allocated to `driveController`.
-- Refines `Brake`.
-- Refines `EmergencyStop`.
+- Realizes (derived): `Brake`, `EmergencyStop`.
 
 ## Diagrams
 

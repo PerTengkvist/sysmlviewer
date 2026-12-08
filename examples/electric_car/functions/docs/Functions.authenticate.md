@@ -7,9 +7,7 @@ Part of `Security`.
 ## Relations
 
 - Allocated to `vehicleController`.
-- Refines `StartVehicle`.
-- Refines `Unlock`.
-- Refines `Lock`.
+- Realizes (derived): `StartVehicle`, `Lock`, `Unlock`.
 
 ## Diagrams
 

@@ -5,7 +5,6 @@ An occupant presses the window switch down and the window lowers.
 ## Relations
 
 - Refined by `OpenWindowSequence`.
-- Refined by `Security`.
-- Refined by `windowControl`.
+- Realized by (derived): `Security`, `windowControl`.
 - Pursues requirement `CabinAccess`.
 - Refines `EnterAndExit`.

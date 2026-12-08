@@ -7,15 +7,7 @@ Part of `DriverFeedback`.
 ## Relations
 
 - Allocated to `instrumentCluster`.
-- Refines `StartVehicle`.
-- Refines `StopVehicle`.
-- Refines `OpenDoor`.
-- Refines `CloseDoor`.
-- Refines `ChangeGear`.
-- Refines `Accelerate`.
-- Refines `ToggleHeadlights`.
-- Refines `AdjustClimate`.
-- Refines `Charge`.
+- Realizes (derived): `StartVehicle`, `StopVehicle`, `OpenDoor`, `CloseDoor`, `Charge`, `ToggleHeadlights`, `ChangeGear`, `Accelerate`, `AdjustClimate`.
 
 ## Diagrams
 

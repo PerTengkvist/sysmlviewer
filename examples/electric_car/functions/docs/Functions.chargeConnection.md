@@ -7,7 +7,7 @@ Part of `Charging`.
 ## Relations
 
 - Allocated to `chargeInlet`.
-- Refines `Charge`.
+- Realizes (derived): `Charge`.
 
 ## Diagrams
 

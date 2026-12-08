@@ -7,7 +7,7 @@ Part of `WindshieldCleaning`.
 ## Relations
 
 - Allocated to `wipers`.
-- Refines `CleanWindshield`.
+- Realizes (derived): `CleanWindshield`.
 
 ## Diagrams
 

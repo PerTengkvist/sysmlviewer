@@ -6,15 +6,7 @@ Part of `Functions`.
 
 ## Relations
 
-- Refines `StartVehicle`.
-- Refines `StopVehicle`.
-- Refines `ChangeGear`.
-- Refines `Accelerate`.
-- Refines `ToggleHeadlights`.
-- Refines `OpenDoor`.
-- Refines `CloseDoor`.
-- Refines `AdjustClimate`.
-- Refines `Charge`.
+- Realizes (derived): `StartVehicle`, `StopVehicle`, `OpenDoor`, `CloseDoor`, `Charge`, `ToggleHeadlights`, `ChangeGear`, `Accelerate`, `AdjustClimate`.
 
 ## Diagrams
 

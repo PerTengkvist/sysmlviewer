@@ -7,8 +7,7 @@ Part of `Maneuvrability`.
 ## Relations
 
 - Allocated to `suspension`.
-- Refines `TurnLeft`.
-- Refines `TurnRight`.
+- Realizes (derived): `TurnLeft`, `TurnRight`.
 
 ## Diagrams
 

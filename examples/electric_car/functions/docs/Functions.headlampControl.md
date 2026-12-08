@@ -7,7 +7,7 @@ Part of `Lighting`.
 ## Relations
 
 - Allocated to `bodyController`.
-- Refines `ToggleHeadlights`.
+- Realizes (derived): `ToggleHeadlights`.
 
 ## Diagrams
 

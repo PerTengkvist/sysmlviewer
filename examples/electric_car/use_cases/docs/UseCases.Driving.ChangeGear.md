@@ -5,10 +5,7 @@ The driver selects park, reverse, neutral or drive. The drive controller only ac
 ## Relations
 
 - Refined by `ChangeGearSequence`.
-- Refined by `Maneuvrability`.
-- Refined by `gearSelection`.
-- Refined by `DriverFeedback`.
-- Refined by `driverInformation`.
+- Realized by (derived): `Maneuvrability`, `DriverFeedback`, `gearSelection`, `driverInformation`.
 - Pursues requirement `PropulsionModes`.
 - Included by `Drive`.
 - Refines `DriveToDestination`.

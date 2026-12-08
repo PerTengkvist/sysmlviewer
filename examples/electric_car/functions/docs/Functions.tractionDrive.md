@@ -7,7 +7,7 @@ Part of `SpeedControl`.
 ## Relations
 
 - Allocated to `engine`.
-- Refines `Accelerate`.
+- Realizes (derived): `Accelerate`.
 
 ## Diagrams
 
