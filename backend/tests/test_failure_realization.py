@@ -10,7 +10,6 @@ import pytest
 
 from adapters.api.static_paths import resolve_repo_root
 from adapters.parser.subset_parser import SubsetSysmlParser
-from domain.dependency_tree import build_dependency_tree
 from domain.failure.extract import build_impact_graph
 from domain.failure.model import Edge
 from domain.models import SysmlFile

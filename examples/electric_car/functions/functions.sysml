@@ -717,7 +717,8 @@ package FunctionTraceability {
   // Each function step refines the use case steps it realizes; the function, its entities
   // and their logical parts are derived. Function by function, and within a function use
   // case by use case, except where a block says otherwise: the order of the links is the
-  // order of the causes in the failure reports and of the use cases in the dependency tree.
+  // order of the use cases in the dependency tree and decides the causal chains of the JSON
+  // failure report (--fail); the FMEA reports do not depend on it.
   // Security.
   #refine dependency from Functions::Security::startFlow::checkKeyInCabin to UseCases::Driving::StartVehicle::checkKey;
   #refine dependency from Functions::Security::startFlow::releaseImmobilizer to UseCases::Driving::StartVehicle::showReady;
@@ -753,7 +754,7 @@ package FunctionTraceability {
   #refine dependency from Functions::Charging::chargingFlow::storeEnergy to UseCases::Managing::Charge::transferEnergy;
   #refine dependency from Functions::Charging::chargingFlow::stopAtTarget to UseCases::Managing::Charge::endSession;
   // Lighting, the headlights: ahead of Maneuvrability and SpeedControl, because the order
-  // of the links is the order of the causes in the dependency tree.
+  // of the links is the order of the use cases in the dependency tree.
   #refine dependency from Functions::Lighting::lightingFlow::selectLamps to UseCases::Driving::ToggleHeadlights::turnLightSwitch;
   #refine dependency from Functions::Lighting::lightingFlow::lightLamps to UseCases::Driving::ToggleHeadlights::lightLamps;
   #refine dependency from Functions::Lighting::lightingFlow::switchOffLamps to UseCases::Driving::ToggleHeadlights::switchOffLamps;
