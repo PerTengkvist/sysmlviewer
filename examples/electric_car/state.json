@@ -19425,7 +19425,32 @@
         "FunctionTraceability::dep102",
         "FunctionTraceability::dep103",
         "FunctionTraceability::dep104",
-        "FunctionTraceability::dep105"
+        "FunctionTraceability::dep105",
+        "FunctionTraceability::UseCaseRealizationMatrix",
+        "FunctionTraceability::StartVehicleChainView",
+        "FunctionTraceability::BrakeChainView",
+        "FunctionTraceability::SecurityChainView",
+        "FunctionTraceability::StartVehicleRealizationView",
+        "FunctionTraceability::StopVehicleRealizationView",
+        "FunctionTraceability::ChangeGearRealizationView",
+        "FunctionTraceability::TurnLeftRealizationView",
+        "FunctionTraceability::TurnRightRealizationView",
+        "FunctionTraceability::BrakeRealizationView",
+        "FunctionTraceability::AccelerateRealizationView",
+        "FunctionTraceability::EmergencyStopRealizationView",
+        "FunctionTraceability::CleanWindshieldRealizationView",
+        "FunctionTraceability::ToggleHeadlightsRealizationView",
+        "FunctionTraceability::DriveRealizationView",
+        "FunctionTraceability::ParkRealizationView",
+        "FunctionTraceability::UnlockRealizationView",
+        "FunctionTraceability::LockRealizationView",
+        "FunctionTraceability::OpenDoorRealizationView",
+        "FunctionTraceability::CloseDoorRealizationView",
+        "FunctionTraceability::OpenWindowRealizationView",
+        "FunctionTraceability::CloseWindowRealizationView",
+        "FunctionTraceability::AdjustClimateRealizationView",
+        "FunctionTraceability::PlayMediaRealizationView",
+        "FunctionTraceability::ChargeRealizationView"
       ],
       "fileId": "functions/functions.sysml"
     },
@@ -21471,6 +21496,557 @@
         "refine"
       ],
       "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::UseCaseRealizationMatrix": {
+      "id": "FunctionTraceability::UseCaseRealizationMatrix",
+      "kind": "view",
+      "name": "UseCaseRealizationMatrix",
+      "parentId": "FunctionTraceability",
+      "typeRef": "GridView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving",
+      "exposeRefs": [
+        "UseCases::Driving",
+        "UseCases::Managing"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "Realization matrix: the use cases (rows, expandable to their system steps) against all functional entities of the model (columns). A filled cell is a realization derived from the step links; a hollow cell is linked only by a «refine» written at use case level, and none is in this model. Drive and Park are composites and show what the use cases they include realize.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::StartVehicleChainView": {
+      "id": "FunctionTraceability::StartVehicleChainView",
+      "kind": "view",
+      "name": "StartVehicleChainView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "AllocationView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::StartVehicle",
+      "exposeRefs": [
+        "UseCases::Driving::StartVehicle"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "Realization chain of StartVehicle: the functions that realize the use case, their functional entities and the logical parts the entities are allocated to. Security checks the key and releases the immobilizer and the high voltage; DriverFeedback shows Ready on the instrument cluster.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::BrakeChainView": {
+      "id": "FunctionTraceability::BrakeChainView",
+      "kind": "view",
+      "name": "BrakeChainView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "AllocationView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::Brake",
+      "exposeRefs": [
+        "UseCases::Driving::Brake"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "Realization chain of Brake: SpeedControl decelerates the car and Lighting lights the brake lamps, through their functional entities and the logical parts they are allocated to.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::SecurityChainView": {
+      "id": "FunctionTraceability::SecurityChainView",
+      "kind": "view",
+      "name": "SecurityChainView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "AllocationView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "Functions::Security",
+      "exposeRefs": [
+        "Functions::Security"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "Realization chain of the Security function, read from the function: the use cases it realizes, including Drive and Park through the use cases they include, and its functional entities and logical parts.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::StartVehicleRealizationView": {
+      "id": "FunctionTraceability::StartVehicleRealizationView",
+      "kind": "view",
+      "name": "StartVehicleRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::StartVehicle",
+      "exposeRefs": [
+        "UseCases::Driving::StartVehicle"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of StartVehicle (UC001): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::StopVehicleRealizationView": {
+      "id": "FunctionTraceability::StopVehicleRealizationView",
+      "kind": "view",
+      "name": "StopVehicleRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::StopVehicle",
+      "exposeRefs": [
+        "UseCases::Driving::StopVehicle"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of StopVehicle (UC002): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::ChangeGearRealizationView": {
+      "id": "FunctionTraceability::ChangeGearRealizationView",
+      "kind": "view",
+      "name": "ChangeGearRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::ChangeGear",
+      "exposeRefs": [
+        "UseCases::Driving::ChangeGear"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of ChangeGear (UC003): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::TurnLeftRealizationView": {
+      "id": "FunctionTraceability::TurnLeftRealizationView",
+      "kind": "view",
+      "name": "TurnLeftRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::TurnLeft",
+      "exposeRefs": [
+        "UseCases::Driving::TurnLeft"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of TurnLeft (UC004): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::TurnRightRealizationView": {
+      "id": "FunctionTraceability::TurnRightRealizationView",
+      "kind": "view",
+      "name": "TurnRightRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::TurnRight",
+      "exposeRefs": [
+        "UseCases::Driving::TurnRight"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of TurnRight (UC005): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::BrakeRealizationView": {
+      "id": "FunctionTraceability::BrakeRealizationView",
+      "kind": "view",
+      "name": "BrakeRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::Brake",
+      "exposeRefs": [
+        "UseCases::Driving::Brake"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Brake (UC006): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::AccelerateRealizationView": {
+      "id": "FunctionTraceability::AccelerateRealizationView",
+      "kind": "view",
+      "name": "AccelerateRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::Accelerate",
+      "exposeRefs": [
+        "UseCases::Driving::Accelerate"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Accelerate (UC007): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::EmergencyStopRealizationView": {
+      "id": "FunctionTraceability::EmergencyStopRealizationView",
+      "kind": "view",
+      "name": "EmergencyStopRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::EmergencyStop",
+      "exposeRefs": [
+        "UseCases::Driving::EmergencyStop"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of EmergencyStop (UC008): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::CleanWindshieldRealizationView": {
+      "id": "FunctionTraceability::CleanWindshieldRealizationView",
+      "kind": "view",
+      "name": "CleanWindshieldRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::CleanWindshield",
+      "exposeRefs": [
+        "UseCases::Driving::CleanWindshield"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of CleanWindshield (UC009): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::ToggleHeadlightsRealizationView": {
+      "id": "FunctionTraceability::ToggleHeadlightsRealizationView",
+      "kind": "view",
+      "name": "ToggleHeadlightsRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::ToggleHeadlights",
+      "exposeRefs": [
+        "UseCases::Driving::ToggleHeadlights"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of ToggleHeadlights (UC010): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::DriveRealizationView": {
+      "id": "FunctionTraceability::DriveRealizationView",
+      "kind": "view",
+      "name": "DriveRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::Drive",
+      "exposeRefs": [
+        "UseCases::Driving::Drive"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Drive (UC011): the driver's own steps, and a call to the realization view of each use case it includes (StartVehicle, ChangeGear, Accelerate, TurnLeft, TurnRight and Brake). Drive is a composite, so what realizes it is what its included use cases are realized by, one lane per functional entity.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::ParkRealizationView": {
+      "id": "FunctionTraceability::ParkRealizationView",
+      "kind": "view",
+      "name": "ParkRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Driving::Park",
+      "exposeRefs": [
+        "UseCases::Driving::Park"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Park (UC012): the driver's own steps, and a call to the realization view of each use case it includes (StopVehicle and Lock). Park is a composite, so what realizes it is what its included use cases are realized by, one lane per functional entity.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::UnlockRealizationView": {
+      "id": "FunctionTraceability::UnlockRealizationView",
+      "kind": "view",
+      "name": "UnlockRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::Unlock",
+      "exposeRefs": [
+        "UseCases::Managing::Unlock"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Unlock (UC013): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::LockRealizationView": {
+      "id": "FunctionTraceability::LockRealizationView",
+      "kind": "view",
+      "name": "LockRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::Lock",
+      "exposeRefs": [
+        "UseCases::Managing::Lock"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Lock (UC014): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::OpenDoorRealizationView": {
+      "id": "FunctionTraceability::OpenDoorRealizationView",
+      "kind": "view",
+      "name": "OpenDoorRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::OpenDoor",
+      "exposeRefs": [
+        "UseCases::Managing::OpenDoor"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of OpenDoor (UC015): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::CloseDoorRealizationView": {
+      "id": "FunctionTraceability::CloseDoorRealizationView",
+      "kind": "view",
+      "name": "CloseDoorRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::CloseDoor",
+      "exposeRefs": [
+        "UseCases::Managing::CloseDoor"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of CloseDoor (UC016): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::OpenWindowRealizationView": {
+      "id": "FunctionTraceability::OpenWindowRealizationView",
+      "kind": "view",
+      "name": "OpenWindowRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::OpenWindow",
+      "exposeRefs": [
+        "UseCases::Managing::OpenWindow"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of OpenWindow (UC017): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::CloseWindowRealizationView": {
+      "id": "FunctionTraceability::CloseWindowRealizationView",
+      "kind": "view",
+      "name": "CloseWindowRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::CloseWindow",
+      "exposeRefs": [
+        "UseCases::Managing::CloseWindow"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of CloseWindow (UC018): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::AdjustClimateRealizationView": {
+      "id": "FunctionTraceability::AdjustClimateRealizationView",
+      "kind": "view",
+      "name": "AdjustClimateRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::AdjustClimate",
+      "exposeRefs": [
+        "UseCases::Managing::AdjustClimate"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of AdjustClimate (UC019): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::PlayMediaRealizationView": {
+      "id": "FunctionTraceability::PlayMediaRealizationView",
+      "kind": "view",
+      "name": "PlayMediaRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::PlayMedia",
+      "exposeRefs": [
+        "UseCases::Managing::PlayMedia"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of PlayMedia (UC020): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
+      "shortId": null,
+      "children": [],
+      "fileId": "functions/functions.sysml"
+    },
+    "FunctionTraceability::ChargeRealizationView": {
+      "id": "FunctionTraceability::ChargeRealizationView",
+      "kind": "view",
+      "name": "ChargeRealizationView",
+      "parentId": "FunctionTraceability",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCases::Managing::Charge",
+      "exposeRefs": [
+        "UseCases::Managing::Charge"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": "White-box activity of Charge (UC021): the steps of the use case, with the function steps that realize each system step on a lane for the functional entity that performs it, framed by its function. Logical shows a lane per logical part instead, and black box only the actor and the system.",
       "shortId": null,
       "children": [],
       "fileId": "functions/functions.sysml"
@@ -63317,6 +63893,181 @@
       "rootArtifactId": "Dynamics::VehicleModes",
       "parentViewId": null,
       "typeRef": "StateTransitionView"
+    },
+    {
+      "id": "FunctionTraceability::AccelerateRealizationView",
+      "name": "AccelerateRealizationView",
+      "rootArtifactId": "UseCases::Driving::Accelerate",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::AdjustClimateRealizationView",
+      "name": "AdjustClimateRealizationView",
+      "rootArtifactId": "UseCases::Managing::AdjustClimate",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::BrakeChainView",
+      "name": "BrakeChainView",
+      "rootArtifactId": "UseCases::Driving::Brake",
+      "parentViewId": null,
+      "typeRef": "AllocationView"
+    },
+    {
+      "id": "FunctionTraceability::BrakeRealizationView",
+      "name": "BrakeRealizationView",
+      "rootArtifactId": "UseCases::Driving::Brake",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::ChangeGearRealizationView",
+      "name": "ChangeGearRealizationView",
+      "rootArtifactId": "UseCases::Driving::ChangeGear",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::ChargeRealizationView",
+      "name": "ChargeRealizationView",
+      "rootArtifactId": "UseCases::Managing::Charge",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::CleanWindshieldRealizationView",
+      "name": "CleanWindshieldRealizationView",
+      "rootArtifactId": "UseCases::Driving::CleanWindshield",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::CloseDoorRealizationView",
+      "name": "CloseDoorRealizationView",
+      "rootArtifactId": "UseCases::Managing::CloseDoor",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::CloseWindowRealizationView",
+      "name": "CloseWindowRealizationView",
+      "rootArtifactId": "UseCases::Managing::CloseWindow",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::DriveRealizationView",
+      "name": "DriveRealizationView",
+      "rootArtifactId": "UseCases::Driving::Drive",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::EmergencyStopRealizationView",
+      "name": "EmergencyStopRealizationView",
+      "rootArtifactId": "UseCases::Driving::EmergencyStop",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::LockRealizationView",
+      "name": "LockRealizationView",
+      "rootArtifactId": "UseCases::Managing::Lock",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::OpenDoorRealizationView",
+      "name": "OpenDoorRealizationView",
+      "rootArtifactId": "UseCases::Managing::OpenDoor",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::OpenWindowRealizationView",
+      "name": "OpenWindowRealizationView",
+      "rootArtifactId": "UseCases::Managing::OpenWindow",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::ParkRealizationView",
+      "name": "ParkRealizationView",
+      "rootArtifactId": "UseCases::Driving::Park",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::PlayMediaRealizationView",
+      "name": "PlayMediaRealizationView",
+      "rootArtifactId": "UseCases::Managing::PlayMedia",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::SecurityChainView",
+      "name": "SecurityChainView",
+      "rootArtifactId": "Functions::Security",
+      "parentViewId": null,
+      "typeRef": "AllocationView"
+    },
+    {
+      "id": "FunctionTraceability::StartVehicleChainView",
+      "name": "StartVehicleChainView",
+      "rootArtifactId": "UseCases::Driving::StartVehicle",
+      "parentViewId": null,
+      "typeRef": "AllocationView"
+    },
+    {
+      "id": "FunctionTraceability::StartVehicleRealizationView",
+      "name": "StartVehicleRealizationView",
+      "rootArtifactId": "UseCases::Driving::StartVehicle",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::StopVehicleRealizationView",
+      "name": "StopVehicleRealizationView",
+      "rootArtifactId": "UseCases::Driving::StopVehicle",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::ToggleHeadlightsRealizationView",
+      "name": "ToggleHeadlightsRealizationView",
+      "rootArtifactId": "UseCases::Driving::ToggleHeadlights",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::TurnLeftRealizationView",
+      "name": "TurnLeftRealizationView",
+      "rootArtifactId": "UseCases::Driving::TurnLeft",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::TurnRightRealizationView",
+      "name": "TurnRightRealizationView",
+      "rootArtifactId": "UseCases::Driving::TurnRight",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::UnlockRealizationView",
+      "name": "UnlockRealizationView",
+      "rootArtifactId": "UseCases::Managing::Unlock",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "FunctionTraceability::UseCaseRealizationMatrix",
+      "name": "UseCaseRealizationMatrix",
+      "rootArtifactId": "UseCases::Driving",
+      "parentViewId": null,
+      "typeRef": "GridView"
     },
     {
       "id": "Functions::ChargingFlowView",

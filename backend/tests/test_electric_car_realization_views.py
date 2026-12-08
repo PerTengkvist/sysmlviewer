@@ -181,7 +181,10 @@ def test_matrix_view_is_a_realization_matrix(car):
     payload = view(car, "UseCaseRealizationMatrix")
     assert payload["diagramMode"] == "realizationMatrix"
     assert payload.get("modeError") is None
-    assert payload["exposeRootIds"] == ["UseCases", "Functions"]  # no requirements (plan 1 R6)
+    # Use cases and no requirements (plan 1 R6). The packages Driving and Managing are exposed,
+    # not UseCases and Functions: a view that exposes the package of other views becomes their
+    # parent (merge.rebuild_views), and the flow views would move under the matrix.
+    assert payload["exposeRootIds"] == ["UseCases::Driving", "UseCases::Managing"]
 
 
 def test_matrix_rows_are_the_21_use_cases(car):
