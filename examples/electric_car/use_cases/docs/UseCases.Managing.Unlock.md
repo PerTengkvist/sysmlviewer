@@ -6,9 +6,6 @@ The driver presses unlock on the key fob. The car authenticates the credential, 
 
 - Refined by `UnlockSequence`.
 - Refined by `UnlockDeniedSequence`.
-- Refined by `Security`.
-- Refined by `authenticate`.
-- Refined by `wakeUp`.
-- Refined by `lockControl`.
+- Realized by (derived): `Security`, `authenticate`, `wakeUp`, `lockControl`.
 - Pursues requirement `AccessControl`.
 - Refines `ParkAndLeave`.

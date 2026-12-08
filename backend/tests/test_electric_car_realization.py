@@ -54,29 +54,30 @@ def uc_id(name: str) -> str:
     return f"{USE_CASES[name]}::{name}"
 
 
-# Use case step -> the function steps that realize it, in declaration order (B14).
+# Use case step -> the function steps that realize it, in declaration order (B14). The order
+# is the order of the causes in the failure reports, which phase B keeps byte for byte.
 REALIZATION: dict[str, dict[str, list[str]]] = {
     "StartVehicle": {
         "pressStart": [f"{SEC}::startFlow::readStartRequest"],
         "checkKey": [f"{SEC}::startFlow::checkKeyInCabin"],
         "showReady": [
             f"{SEC}::startFlow::releaseImmobilizer",
+            f"{DI}::powerModeFlow::showPowerMode",
             f"{SEC}::startFlow::switchOnHighVoltage",
             f"{SEC}::startFlow::enableDrive",
-            f"{DI}::powerModeFlow::showPowerMode",
         ],
-        "rejectKey": [f"{SEC}::startFlow::refuseStart", f"{DI}::powerModeFlow::showPrompt"],
-        "askForBrake": [f"{SEC}::startFlow::refuseStart", f"{DI}::powerModeFlow::showPrompt"],
+        "rejectKey": [f"{DI}::powerModeFlow::showPrompt", f"{SEC}::startFlow::refuseStart"],
+        "askForBrake": [f"{DI}::powerModeFlow::showPrompt", f"{SEC}::startFlow::refuseStart"],
     },
     "StopVehicle": {
         "pressStart": [f"{SEC}::stopFlow::readStopRequest"],
         "shutDown": [
-            f"{SEC}::stopFlow::disableDrive",
-            f"{SEC}::stopFlow::switchOffHighVoltage",
             f"{SEC}::stopFlow::armImmobilizer",
             f"{DI}::powerModeFlow::showPowerMode",
+            f"{SEC}::stopFlow::disableDrive",
+            f"{SEC}::stopFlow::switchOffHighVoltage",
         ],
-        "askForPark": [f"{SEC}::stopFlow::keepReady", f"{DI}::powerModeFlow::showPrompt"],
+        "askForPark": [f"{DI}::powerModeFlow::showPrompt", f"{SEC}::stopFlow::keepReady"],
     },
     "ChangeGear": {
         "selectGear": [f"{MNV}::gearSelectionFlow::selectGear"],
@@ -122,7 +123,7 @@ REALIZATION: dict[str, dict[str, list[str]]] = {
     },
     "EmergencyStop": {
         "pressBrakeHard": [f"{SPD}::speedControlFlow::arbitrateTorque"],
-        "brakeAtMaximum": [f"{SPD}::speedControlFlow::blendRegen", f"{SPD}::speedControlFlow::applyFriction"],
+        "brakeAtMaximum": [f"{SPD}::speedControlFlow::applyFriction", f"{SPD}::speedControlFlow::blendRegen"],
         "flashHazards": [f"{LIG}::indicatorFlow::readIndicatorRequest", f"{LIG}::indicatorFlow::flashHazards"],
     },
     "CleanWindshield": {
@@ -146,9 +147,9 @@ REALIZATION: dict[str, dict[str, list[str]]] = {
     "Lock": {
         "pressLock": [f"{SEC}::lockFlow::checkCredential"],
         "lockDoors": [
-            f"{SEC}::lockFlow::checkDoorsClosed",
             f"{SEC}::lockFlow::engageLatches",
             f"{SEC}::lockFlow::confirmLock",
+            f"{SEC}::lockFlow::checkDoorsClosed",
         ],
         "stayUnlocked": [f"{SEC}::lockFlow::checkDoorsClosed", f"{SEC}::lockFlow::keepUnlocked"],
     },
@@ -341,14 +342,14 @@ def test_realizing_steps_are_function_steps(elements, real):
 
 
 @pytest.mark.parametrize("name", LEAVES)
-def test_explicit_refines_match_step_realization(elements, real, name):
-    """Requirement 3 (plan 1's explicit-mismatch): during phase A the explicit refines from
-    functions and function nodes are exactly what the step links give."""
+def test_function_and_entity_refines_are_derived(elements, real, name):
+    """Phase B: no function or function node declares a `#refine`; everything a use case
+    reaches, it reaches through its steps."""
     uc = uc_id(name)
-    step_functions = {f for f, p in real.uc_functions.get(uc, {}).items() if p == "step"}
-    step_nodes = {n for n, p in real.uc_nodes.get(uc, {}).items() if p == "step"}
-    assert _explicit(elements, "function").get(uc, set()) == step_functions
-    assert _explicit(elements, "node").get(uc, set()) == step_nodes
+    assert _explicit(elements, "node").get(uc, set()) == set()
+    assert _explicit(elements, "function").get(uc, set()) == set()
+    assert set(real.uc_nodes[uc].values()) == {"step"}
+    assert set(real.uc_functions[uc].values()) == {"step"}
 
 
 def test_no_realization_findings(real):

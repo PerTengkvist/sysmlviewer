@@ -166,14 +166,7 @@ A function step refines the use case step it carries out. In Brake, SpeedControl
 #refine dependency from Functions::Lighting::brakeLampFlow::lightBrakeLamps to UseCases::Driving::Brake::applyBrakeLights;
 ```
 
-From these links the viewer derives that SpeedControl and Lighting realize Brake, and through `perform` and `allocate` which function parts and logical parts do. Every system step of every use case in the example is realized this way, which `scripts/check_sysml.py` checks. The example also keeps the explicit form, a function and each of its function parts refining the use cases they carry out, next to the step links; `check_sysml.py` reports any difference between the two:
-
-```sysml
-#refine dependency from Functions::SpeedControl to UseCases::Driving::Brake;
-#refine dependency from Functions::Lighting to UseCases::Driving::Brake;
-#refine dependency from Functions::SpeedControl::frictionBraking to UseCases::Driving::Brake;
-#refine dependency from Functions::SpeedControl::frictionBraking to UseCases::Driving::EmergencyStop;
-```
+From these links the viewer derives that SpeedControl and Lighting realize Brake, and through `perform` and `allocate` which function parts and logical parts do. Every system step of every use case in the example is realized this way, which `scripts/check_sysml.py` checks. Only the step links are written: the function, its function nodes and their logical parts are derived (dashed arrows above), and the failure, FMEA and dependency-tree reports read the same derivation.
 
 #### Function parts are allocated to logical parts
 
@@ -316,7 +309,7 @@ flowchart TB
   F -- "«allocate»" --> L["part frictionBrakes (logical part)"]
 ```
 
-The arrows here follow the dialog, from the more abstract element to the less abstract one. In the model the relations are written the other way round, except `allocate`: frictionBraking is allocated to frictionBrakes, frictionBraking refines Brake, Brake has BrakingDistance as its objective, and BrakingDistance refines Safety. Down from `frictionBrakes` the tree continues with the physical part that implements it, `brakeCaliperAsm`, and with the parts that depend on it.
+The arrows here follow the dialog, from the more abstract element to the less abstract one. In the model the relations are written the other way round, except `allocate`: frictionBraking is allocated to frictionBrakes, frictionBraking realizes Brake (derived from the step links), Brake has BrakingDistance as its objective, and BrakingDistance refines Safety. Down from `frictionBrakes` the tree continues with the physical part that implements it, `brakeCaliperAsm`, and with the parts that depend on it.
 
 #### A chain from a physical part
 

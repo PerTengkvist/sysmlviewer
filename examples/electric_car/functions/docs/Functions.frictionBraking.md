@@ -7,8 +7,7 @@ Part of `SpeedControl`.
 ## Relations
 
 - Allocated to `frictionBrakes`.
-- Refines `Brake`.
-- Refines `EmergencyStop`.
+- Realizes (derived): `Brake`, `EmergencyStop`.
 
 ## Diagrams
 

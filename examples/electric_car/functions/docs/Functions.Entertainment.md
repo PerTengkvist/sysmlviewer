@@ -8,7 +8,7 @@ Part of `Functions`.
 
 - Depends on `Security` («Authorize»).
 - Depends on `Charging` («Energy»).
-- Refines `PlayMedia`.
+- Realizes (derived): `PlayMedia`.
 
 ## Diagrams
 

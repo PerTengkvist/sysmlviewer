@@ -1,0 +1,830 @@
+{
+ "bodyEcu": {
+  "Functions::Entertainment": [
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Lighting": [
+   "Functions::Lighting::headlampControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Lighting::headlampControl": [
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Lighting::indicatorControl": [
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Maneuvrability": [
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Security": [
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Security::doorControl": [
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Security::lockControl": [
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::Security::windowControl": [
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::SpeedControl": [
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::WindshieldCleaning": [
+   "Functions::WindshieldCleaning::wipeControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Functions::WindshieldCleaning::wipeControl": [
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "LogicalArchitecture::Car::bodyController": [
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "PhysicalArchitecture::VehiclePhysical::bodyEcu::bodyControlSw": [
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::Acceleration": [
+   "UseCases::Driving::Accelerate",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::AccessControl": [
+   "UseCases::Managing::Unlock",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::BrakingDistance": [
+   "UseCases::Driving::Brake",
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::CabinAccess": [
+   "UseCases::Managing::OpenDoor",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::CabinMedia": [
+   "UseCases::Managing::PlayMedia",
+   "Functions::Entertainment",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::DirectionalControl": [
+   "UseCases::Driving::TurnLeft",
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::ForwardVisibility": [
+   "UseCases::Driving::CleanWindshield",
+   "Functions::WindshieldCleaning::wipeControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::Immobilizer": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::LockIndication": [
+   "UseCases::Managing::Lock",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::NightVisibility": [
+   "UseCases::Driving::ToggleHeadlights",
+   "Functions::Lighting::headlampControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::PowerModes": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::PropulsionModes": [
+   "UseCases::Driving::ChangeGear",
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::Range": [
+   "UseCases::Driving::Drive",
+   "UseCases::Driving::Brake",
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "Requirements::TopSpeed": [
+   "UseCases::Driving::Accelerate",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::Accelerate": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::Brake": [
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::ChangeGear": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::CleanWindshield": [
+   "Functions::WindshieldCleaning::wipeControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::Drive": [
+   "UseCases::Driving::Brake",
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::EmergencyStop": [
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::Park": [
+   "UseCases::Managing::Lock",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::StartVehicle": [
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::StopVehicle": [
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::ToggleHeadlights": [
+   "Functions::Lighting::headlampControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::TurnLeft": [
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Driving::TurnRight": [
+   "Functions::Lighting::indicatorControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::CloseDoor": [
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::CloseWindow": [
+   "Functions::Security::windowControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::Lock": [
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::OpenDoor": [
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::OpenWindow": [
+   "Functions::Security::windowControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::PlayMedia": [
+   "Functions::Entertainment",
+   "Functions::Security",
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ],
+  "UseCases::Managing::Unlock": [
+   "Functions::Security::lockControl",
+   "LogicalArchitecture::Car::bodyController",
+   "PhysicalArchitecture::VehiclePhysical::bodyEcu"
+  ]
+ },
+ "vehicleControlSw": {
+  "Functions::Entertainment": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Lighting": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Maneuvrability": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Security": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Security::authenticate": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Security::immobilizer": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Security::powerControl": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::Security::wakeUp": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::SpeedControl": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Functions::WindshieldCleaning": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "LogicalArchitecture::Car::vehicleController": [
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::Acceleration": [
+   "UseCases::Driving::Accelerate",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::AccessControl": [
+   "UseCases::Managing::Unlock",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::BrakingDistance": [
+   "UseCases::Driving::Brake",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::CabinAccess": [
+   "UseCases::Managing::OpenDoor",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::CabinMedia": [
+   "UseCases::Managing::PlayMedia",
+   "Functions::Entertainment",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::DirectionalControl": [
+   "UseCases::Driving::TurnLeft",
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::ForwardVisibility": [
+   "UseCases::Driving::CleanWindshield",
+   "Functions::WindshieldCleaning",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::Immobilizer": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::LockIndication": [
+   "UseCases::Managing::Lock",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::NightVisibility": [
+   "UseCases::Driving::ToggleHeadlights",
+   "Functions::Lighting",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::PowerModes": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::PropulsionModes": [
+   "UseCases::Driving::ChangeGear",
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::Range": [
+   "UseCases::Driving::Drive",
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "Requirements::TopSpeed": [
+   "UseCases::Driving::Accelerate",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::Accelerate": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::Brake": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::ChangeGear": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::CleanWindshield": [
+   "Functions::WindshieldCleaning",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::Drive": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::EmergencyStop": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::Park": [
+   "UseCases::Driving::StopVehicle",
+   "Functions::Security::immobilizer",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::StartVehicle": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::StopVehicle": [
+   "Functions::Security::immobilizer",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::ToggleHeadlights": [
+   "Functions::Lighting",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::TurnLeft": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Driving::TurnRight": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::CloseDoor": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::CloseWindow": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::Lock": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::OpenDoor": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::OpenWindow": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::PlayMedia": [
+   "Functions::Entertainment",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ],
+  "UseCases::Managing::Unlock": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw"
+  ]
+ },
+ "vehicleEcu": {
+  "Functions::Entertainment": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Lighting": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Maneuvrability": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Security": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Security::authenticate": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Security::immobilizer": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Security::powerControl": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::Security::wakeUp": [
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::SpeedControl": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Functions::WindshieldCleaning": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "LogicalArchitecture::Car::vehicleController": [
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "PhysicalArchitecture::VehiclePhysical::vehicleEcu::vehicleControlSw": [
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::Acceleration": [
+   "UseCases::Driving::Accelerate",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::AccessControl": [
+   "UseCases::Managing::Unlock",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::BrakingDistance": [
+   "UseCases::Driving::Brake",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::CabinAccess": [
+   "UseCases::Managing::OpenDoor",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::CabinMedia": [
+   "UseCases::Managing::PlayMedia",
+   "Functions::Entertainment",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::DirectionalControl": [
+   "UseCases::Driving::TurnLeft",
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::ForwardVisibility": [
+   "UseCases::Driving::CleanWindshield",
+   "Functions::WindshieldCleaning",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::Immobilizer": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::LockIndication": [
+   "UseCases::Managing::Lock",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::NightVisibility": [
+   "UseCases::Driving::ToggleHeadlights",
+   "Functions::Lighting",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::PowerModes": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::PropulsionModes": [
+   "UseCases::Driving::ChangeGear",
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::Range": [
+   "UseCases::Driving::Drive",
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "Requirements::TopSpeed": [
+   "UseCases::Driving::Accelerate",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::Accelerate": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::Brake": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::ChangeGear": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::CleanWindshield": [
+   "Functions::WindshieldCleaning",
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::Drive": [
+   "UseCases::Driving::StartVehicle",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::EmergencyStop": [
+   "Functions::SpeedControl",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::Park": [
+   "UseCases::Driving::StopVehicle",
+   "Functions::Security::immobilizer",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::StartVehicle": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::StopVehicle": [
+   "Functions::Security::immobilizer",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::ToggleHeadlights": [
+   "Functions::Lighting",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::TurnLeft": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Driving::TurnRight": [
+   "Functions::Maneuvrability",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::CloseDoor": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::CloseWindow": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::Lock": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::OpenDoor": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::OpenWindow": [
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::PlayMedia": [
+   "Functions::Entertainment",
+   "Functions::Security",
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ],
+  "UseCases::Managing::Unlock": [
+   "Functions::Security::authenticate",
+   "LogicalArchitecture::Car::vehicleController",
+   "PhysicalArchitecture::VehiclePhysical::vehicleEcu"
+  ]
+ }
+}

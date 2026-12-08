@@ -7,7 +7,7 @@ Part of `Charging`.
 ## Relations
 
 - Allocated to `battery`.
-- Refines `Charge`.
+- Realizes (derived): `Charge`.
 
 ## Diagrams
 

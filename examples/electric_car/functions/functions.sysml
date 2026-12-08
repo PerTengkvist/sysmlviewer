@@ -710,138 +710,36 @@ package Functions {
 }
 
 package FunctionTraceability {
-  doc /* Traceability from the functions to the use cases they carry out. The main form is a «refine» from a function step to the use case step it realizes: every system step of a use case is realized by one or more function steps, and a function step that reads an actor's input refines that actor's step. The function, its functional entities and the logical parts they are allocated to follow from those links, through ownership, perform and allocate. The explicit «refine»s from each function and each functional entity to its use cases, the form used before step links, are kept alongside; check_sysml reports any difference between them and the steps (explicit-mismatch). Drive and Park are composites and are reached through the use cases they include. Several use cases are realized by more than one function: TurnLeft and TurnRight by Maneuvrability (steering) and Lighting (indicators), Brake and EmergencyStop by SpeedControl (deceleration) and Lighting (brake lamps, hazard lights), and every use case that ends with an indication on the cluster also by DriverFeedback. A logical part climbs through the entity allocated to it to the use cases that entity serves. */
+  doc /* Traceability from the functions to the use cases they carry out. The main form is a «refine» from a function step to the use case step it realizes: every system step of a use case is realized by one or more function steps, and a function step that reads an actor's input refines that actor's step. The function, its functional entities and the logical parts they are allocated to follow from those links, through ownership, perform and allocate; only step-level «refine»s are written. Drive and Park are composites and are reached through the use cases they include. Several use cases are realized by more than one function: TurnLeft and TurnRight by Maneuvrability (steering) and Lighting (indicators), Brake and EmergencyStop by SpeedControl (deceleration) and Lighting (brake lamps, hazard lights), and every use case that ends with an indication on the cluster also by DriverFeedback. A logical part climbs through the entity allocated to it to the use cases that entity serves. */
   // Kept outside Functions: FunctionsView exposes Functions with a filter that
   // pulls in dependency endpoints, and it should show only the dependencies
   // between functions.
-  // Function level.
-  #refine dependency from Functions::Security to UseCases::Driving::StartVehicle;
-  #refine dependency from Functions::Security to UseCases::Driving::StopVehicle;
-  #refine dependency from Functions::Security to UseCases::Managing::Unlock;
-  #refine dependency from Functions::Security to UseCases::Managing::Lock;
-  #refine dependency from Functions::Security to UseCases::Managing::OpenDoor;
-  #refine dependency from Functions::Security to UseCases::Managing::CloseDoor;
-  #refine dependency from Functions::Security to UseCases::Managing::OpenWindow;
-  #refine dependency from Functions::Security to UseCases::Managing::CloseWindow;
-  #refine dependency from Functions::Charging to UseCases::Managing::Charge;
-  #refine dependency from Functions::SpeedControl to UseCases::Driving::Accelerate;
-  #refine dependency from Functions::SpeedControl to UseCases::Driving::Brake;
-  #refine dependency from Functions::SpeedControl to UseCases::Driving::EmergencyStop;
-  #refine dependency from Functions::Maneuvrability to UseCases::Driving::ChangeGear;
-  #refine dependency from Functions::Maneuvrability to UseCases::Driving::TurnLeft;
-  #refine dependency from Functions::Maneuvrability to UseCases::Driving::TurnRight;
-  #refine dependency from Functions::Lighting to UseCases::Driving::ToggleHeadlights;
-  #refine dependency from Functions::Lighting to UseCases::Driving::TurnLeft;
-  #refine dependency from Functions::Lighting to UseCases::Driving::TurnRight;
-  #refine dependency from Functions::Lighting to UseCases::Driving::Brake;
-  #refine dependency from Functions::WindshieldCleaning to UseCases::Driving::CleanWindshield;
-  #refine dependency from Functions::Climate to UseCases::Managing::AdjustClimate;
-  #refine dependency from Functions::Entertainment to UseCases::Managing::PlayMedia;
-
-  // Entity level: each functional entity refines the use cases it serves.
-  #refine dependency from Functions::Security::authenticate to UseCases::Driving::StartVehicle;
-  #refine dependency from Functions::Security::authenticate to UseCases::Managing::Unlock;
-  #refine dependency from Functions::Security::authenticate to UseCases::Managing::Lock;
-  #refine dependency from Functions::Security::immobilizer to UseCases::Driving::StartVehicle;
-  #refine dependency from Functions::Security::immobilizer to UseCases::Driving::StopVehicle;
-  #refine dependency from Functions::Security::wakeUp to UseCases::Managing::Unlock;
-  #refine dependency from Functions::Security::lockControl to UseCases::Managing::Lock;
-  #refine dependency from Functions::Security::lockControl to UseCases::Managing::Unlock;
-  #refine dependency from Functions::Security::lockControl to UseCases::Managing::OpenDoor;
-  #refine dependency from Functions::Security::lockControl to UseCases::Managing::CloseDoor;
-  #refine dependency from Functions::Security::doorControl to UseCases::Managing::OpenDoor;
-  #refine dependency from Functions::Security::doorControl to UseCases::Managing::CloseDoor;
-  #refine dependency from Functions::Security::windowControl to UseCases::Managing::OpenWindow;
-  #refine dependency from Functions::Security::windowControl to UseCases::Managing::CloseWindow;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Driving::StartVehicle;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Driving::StopVehicle;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Managing::OpenDoor;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Managing::CloseDoor;
-  #refine dependency from Functions::Charging::chargeConnection to UseCases::Managing::Charge;
-  #refine dependency from Functions::Charging::chargeSession to UseCases::Managing::Charge;
-  #refine dependency from Functions::Charging::energyStorage to UseCases::Managing::Charge;
-  #refine dependency from Functions::SpeedControl::torqueArbitration to UseCases::Driving::Accelerate;
-  #refine dependency from Functions::SpeedControl::torqueArbitration to UseCases::Driving::Brake;
-  #refine dependency from Functions::SpeedControl::regenBlending to UseCases::Driving::Brake;
-  #refine dependency from Functions::SpeedControl::tractionDrive to UseCases::Driving::Accelerate;
-  #refine dependency from Functions::SpeedControl::frictionBraking to UseCases::Driving::Brake;
-  #refine dependency from Functions::SpeedControl::frictionBraking to UseCases::Driving::EmergencyStop;
-  #refine dependency from Functions::Maneuvrability::steeringControl to UseCases::Driving::TurnLeft;
-  #refine dependency from Functions::Maneuvrability::steeringControl to UseCases::Driving::TurnRight;
-  #refine dependency from Functions::Maneuvrability::gearSelection to UseCases::Driving::ChangeGear;
-  #refine dependency from Functions::Maneuvrability::roadHolding to UseCases::Driving::TurnLeft;
-  #refine dependency from Functions::Maneuvrability::roadHolding to UseCases::Driving::TurnRight;
-  #refine dependency from Functions::Lighting::headlampControl to UseCases::Driving::ToggleHeadlights;
-  #refine dependency from Functions::Lighting::indicatorControl to UseCases::Driving::TurnLeft;
-  #refine dependency from Functions::Lighting::indicatorControl to UseCases::Driving::TurnRight;
-  #refine dependency from Functions::Lighting::indicatorControl to UseCases::Driving::Brake;
-  #refine dependency from Functions::Lighting::lampDrive to UseCases::Driving::ToggleHeadlights;
-  #refine dependency from Functions::Lighting::lampDrive to UseCases::Driving::TurnLeft;
-  #refine dependency from Functions::Lighting::lampDrive to UseCases::Driving::TurnRight;
-  #refine dependency from Functions::Lighting::lampDrive to UseCases::Driving::Brake;
-  #refine dependency from Functions::WindshieldCleaning::wipeControl to UseCases::Driving::CleanWindshield;
-  #refine dependency from Functions::WindshieldCleaning::wipeSweep to UseCases::Driving::CleanWindshield;
-  #refine dependency from Functions::Climate::cabinTemperature to UseCases::Managing::AdjustClimate;
-  #refine dependency from Functions::Entertainment::mediaPlayback to UseCases::Managing::PlayMedia;
-
-  // DriverFeedback: the indications that use cases of other functions end with.
-  #refine dependency from Functions::DriverFeedback to UseCases::Driving::StartVehicle;
-  #refine dependency from Functions::DriverFeedback to UseCases::Driving::StopVehicle;
-  #refine dependency from Functions::DriverFeedback to UseCases::Driving::ChangeGear;
-  #refine dependency from Functions::DriverFeedback to UseCases::Driving::Accelerate;
-  #refine dependency from Functions::DriverFeedback to UseCases::Driving::ToggleHeadlights;
-  #refine dependency from Functions::DriverFeedback to UseCases::Managing::OpenDoor;
-  #refine dependency from Functions::DriverFeedback to UseCases::Managing::CloseDoor;
-  #refine dependency from Functions::DriverFeedback to UseCases::Managing::AdjustClimate;
-  #refine dependency from Functions::DriverFeedback to UseCases::Managing::Charge;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Driving::ChangeGear;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Driving::Accelerate;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Driving::ToggleHeadlights;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Managing::AdjustClimate;
-  #refine dependency from Functions::DriverFeedback::driverInformation to UseCases::Managing::Charge;
-  // Entities that switch the car on and off, and check the doors before it locks.
-  #refine dependency from Functions::Security::powerControl to UseCases::Driving::StartVehicle;
-  #refine dependency from Functions::Security::powerControl to UseCases::Driving::StopVehicle;
-  #refine dependency from Functions::Security::doorControl to UseCases::Managing::Lock;
-  // EmergencyStop: the torque request, regeneration and the hazard lights.
-  #refine dependency from Functions::Lighting to UseCases::Driving::EmergencyStop;
-  #refine dependency from Functions::SpeedControl::torqueArbitration to UseCases::Driving::EmergencyStop;
-  #refine dependency from Functions::SpeedControl::regenBlending to UseCases::Driving::EmergencyStop;
-  #refine dependency from Functions::Lighting::indicatorControl to UseCases::Driving::EmergencyStop;
-  #refine dependency from Functions::Lighting::lampDrive to UseCases::Driving::EmergencyStop;
-
-  // Step level: each function step refines the use case steps it realizes. Function by
-  // function in the order above, and within a function use case by use case.
+  // Each function step refines the use case steps it realizes; the function, its entities
+  // and their logical parts are derived. Function by function, and within a function use
+  // case by use case, except where a block says otherwise: the order of the links is the
+  // order of the use cases in the dependency tree and decides the causal chains of the JSON
+  // failure report (--fail); the FMEA reports do not depend on it.
   // Security.
-  #refine dependency from Functions::Security::startFlow::readStartRequest to UseCases::Driving::StartVehicle::pressStart;
   #refine dependency from Functions::Security::startFlow::checkKeyInCabin to UseCases::Driving::StartVehicle::checkKey;
   #refine dependency from Functions::Security::startFlow::releaseImmobilizer to UseCases::Driving::StartVehicle::showReady;
-  #refine dependency from Functions::Security::startFlow::switchOnHighVoltage to UseCases::Driving::StartVehicle::showReady;
-  #refine dependency from Functions::Security::startFlow::enableDrive to UseCases::Driving::StartVehicle::showReady;
-  #refine dependency from Functions::Security::startFlow::refuseStart to UseCases::Driving::StartVehicle::rejectKey;
-  #refine dependency from Functions::Security::startFlow::refuseStart to UseCases::Driving::StartVehicle::askForBrake;
-  #refine dependency from Functions::Security::stopFlow::readStopRequest to UseCases::Driving::StopVehicle::pressStart;
-  #refine dependency from Functions::Security::stopFlow::disableDrive to UseCases::Driving::StopVehicle::shutDown;
-  #refine dependency from Functions::Security::stopFlow::switchOffHighVoltage to UseCases::Driving::StopVehicle::shutDown;
   #refine dependency from Functions::Security::stopFlow::armImmobilizer to UseCases::Driving::StopVehicle::shutDown;
-  #refine dependency from Functions::Security::stopFlow::keepReady to UseCases::Driving::StopVehicle::askForPark;
-  #refine dependency from Functions::Security::securityFlow::checkCredential to UseCases::Managing::Unlock::pressUnlock;
-  #refine dependency from Functions::Security::securityFlow::unlockDoors to UseCases::Managing::Unlock::unlockDoors;
-  #refine dependency from Functions::Security::securityFlow::wakeCabin to UseCases::Managing::Unlock::wakeCabin;
-  #refine dependency from Functions::Security::securityFlow::rejectKey to UseCases::Managing::Unlock::rejectKey;
   #refine dependency from Functions::Security::lockFlow::checkCredential to UseCases::Managing::Lock::pressLock;
-  #refine dependency from Functions::Security::lockFlow::checkDoorsClosed to UseCases::Managing::Lock::lockDoors;
   #refine dependency from Functions::Security::lockFlow::engageLatches to UseCases::Managing::Lock::lockDoors;
   #refine dependency from Functions::Security::lockFlow::confirmLock to UseCases::Managing::Lock::lockDoors;
+  #refine dependency from Functions::Security::lockFlow::checkDoorsClosed to UseCases::Managing::Lock::lockDoors;
   #refine dependency from Functions::Security::lockFlow::checkDoorsClosed to UseCases::Managing::Lock::stayUnlocked;
   #refine dependency from Functions::Security::lockFlow::keepUnlocked to UseCases::Managing::Lock::stayUnlocked;
-  #refine dependency from Functions::Security::cabinAccessFlow::readDoorHandle to UseCases::Managing::OpenDoor::pullHandle;
+  #refine dependency from Functions::Security::securityFlow::checkCredential to UseCases::Managing::Unlock::pressUnlock;
+  #refine dependency from Functions::Security::securityFlow::wakeCabin to UseCases::Managing::Unlock::wakeCabin;
+  #refine dependency from Functions::Security::securityFlow::unlockDoors to UseCases::Managing::Unlock::unlockDoors;
+  #refine dependency from Functions::Security::securityFlow::rejectKey to UseCases::Managing::Unlock::rejectKey;
   #refine dependency from Functions::Security::cabinAccessFlow::checkUnlocked to UseCases::Managing::OpenDoor::releaseDoor;
-  #refine dependency from Functions::Security::cabinAccessFlow::releaseDoor to UseCases::Managing::OpenDoor::releaseDoor;
   #refine dependency from Functions::Security::cabinAccessFlow::checkUnlocked to UseCases::Managing::OpenDoor::stayLatched;
   #refine dependency from Functions::Security::cabinAccessFlow::stayLatched to UseCases::Managing::OpenDoor::stayLatched;
-  #refine dependency from Functions::Security::cabinAccessFlow::closeDoor to UseCases::Managing::CloseDoor::pushDoorShut;
+  #refine dependency from Functions::Security::cabinAccessFlow::readDoorHandle to UseCases::Managing::OpenDoor::pullHandle;
+  #refine dependency from Functions::Security::cabinAccessFlow::releaseDoor to UseCases::Managing::OpenDoor::releaseDoor;
   #refine dependency from Functions::Security::cabinAccessFlow::relatch to UseCases::Managing::CloseDoor::clearDoorWarning;
+  #refine dependency from Functions::Security::cabinAccessFlow::closeDoor to UseCases::Managing::CloseDoor::pushDoorShut;
   #refine dependency from Functions::Security::cabinAccessFlow::keepDoorAjar to UseCases::Managing::CloseDoor::keepDoorWarning;
   #refine dependency from Functions::Security::cabinAccessFlow::runWindowLift to UseCases::Managing::OpenWindow::holdSwitchDown;
   #refine dependency from Functions::Security::cabinAccessFlow::runWindowLift to UseCases::Managing::OpenWindow::lowerWindow;
@@ -855,16 +753,11 @@ package FunctionTraceability {
   #refine dependency from Functions::Charging::chargingFlow::transferEnergy to UseCases::Managing::Charge::transferEnergy;
   #refine dependency from Functions::Charging::chargingFlow::storeEnergy to UseCases::Managing::Charge::transferEnergy;
   #refine dependency from Functions::Charging::chargingFlow::stopAtTarget to UseCases::Managing::Charge::endSession;
-  // SpeedControl.
-  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::Accelerate::pressAccelerator;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::driveWheels to UseCases::Driving::Accelerate::driveWheels;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::Accelerate::limitTorque;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::Brake::pressBrake;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::blendRegen to UseCases::Driving::Brake::applyBrake;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::applyFriction to UseCases::Driving::Brake::applyBrake;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::EmergencyStop::pressBrakeHard;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::blendRegen to UseCases::Driving::EmergencyStop::brakeAtMaximum;
-  #refine dependency from Functions::SpeedControl::speedControlFlow::applyFriction to UseCases::Driving::EmergencyStop::brakeAtMaximum;
+  // Lighting, the headlights: ahead of Maneuvrability and SpeedControl, because the order
+  // of the links is the order of the use cases in the dependency tree.
+  #refine dependency from Functions::Lighting::lightingFlow::selectLamps to UseCases::Driving::ToggleHeadlights::turnLightSwitch;
+  #refine dependency from Functions::Lighting::lightingFlow::lightLamps to UseCases::Driving::ToggleHeadlights::lightLamps;
+  #refine dependency from Functions::Lighting::lightingFlow::switchOffLamps to UseCases::Driving::ToggleHeadlights::switchOffLamps;
   // Maneuvrability.
   #refine dependency from Functions::Maneuvrability::gearSelectionFlow::selectGear to UseCases::Driving::ChangeGear::selectGear;
   #refine dependency from Functions::Maneuvrability::gearSelectionFlow::engageGear to UseCases::Driving::ChangeGear::engageGear;
@@ -873,10 +766,17 @@ package FunctionTraceability {
   #refine dependency from Functions::Maneuvrability::maneuvrabilityFlow::holdRoad to UseCases::Driving::TurnLeft::steerWheels;
   #refine dependency from Functions::Maneuvrability::maneuvrabilityFlow::steerWheels to UseCases::Driving::TurnRight::steerWheels;
   #refine dependency from Functions::Maneuvrability::maneuvrabilityFlow::holdRoad to UseCases::Driving::TurnRight::steerWheels;
+  // SpeedControl.
+  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::Accelerate::pressAccelerator;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::driveWheels to UseCases::Driving::Accelerate::driveWheels;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::Accelerate::limitTorque;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::Brake::pressBrake;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::blendRegen to UseCases::Driving::Brake::applyBrake;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::applyFriction to UseCases::Driving::Brake::applyBrake;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::applyFriction to UseCases::Driving::EmergencyStop::brakeAtMaximum;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::arbitrateTorque to UseCases::Driving::EmergencyStop::pressBrakeHard;
+  #refine dependency from Functions::SpeedControl::speedControlFlow::blendRegen to UseCases::Driving::EmergencyStop::brakeAtMaximum;
   // Lighting.
-  #refine dependency from Functions::Lighting::lightingFlow::selectLamps to UseCases::Driving::ToggleHeadlights::turnLightSwitch;
-  #refine dependency from Functions::Lighting::lightingFlow::lightLamps to UseCases::Driving::ToggleHeadlights::lightLamps;
-  #refine dependency from Functions::Lighting::lightingFlow::switchOffLamps to UseCases::Driving::ToggleHeadlights::switchOffLamps;
   #refine dependency from Functions::Lighting::indicatorFlow::readIndicatorRequest to UseCases::Driving::TurnLeft::flashLeftIndicator;
   #refine dependency from Functions::Lighting::indicatorFlow::flashIndicator to UseCases::Driving::TurnLeft::flashLeftIndicator;
   #refine dependency from Functions::Lighting::indicatorFlow::readIndicatorRequest to UseCases::Driving::TurnRight::flashRightIndicator;
@@ -914,4 +814,16 @@ package FunctionTraceability {
   #refine dependency from Functions::DriverFeedback::cabinStatusFlow::showSetpoint to UseCases::Managing::AdjustClimate::showSetpoint;
   #refine dependency from Functions::DriverFeedback::chargeStatusFlow::showStateOfCharge to UseCases::Managing::Charge::reportCharge;
   #refine dependency from Functions::DriverFeedback::chargeStatusFlow::showFinalCharge to UseCases::Managing::Charge::endSession;
+  // Security power control, last: the order of these links decides the JSON --fail chains of
+  // vehicleEcu and vehicleControlSw and the order of the children of StartVehicle and
+  // StopVehicle in the dependency tree, which list the indications before the power.
+  #refine dependency from Functions::Security::startFlow::readStartRequest to UseCases::Driving::StartVehicle::pressStart;
+  #refine dependency from Functions::Security::startFlow::switchOnHighVoltage to UseCases::Driving::StartVehicle::showReady;
+  #refine dependency from Functions::Security::startFlow::enableDrive to UseCases::Driving::StartVehicle::showReady;
+  #refine dependency from Functions::Security::startFlow::refuseStart to UseCases::Driving::StartVehicle::rejectKey;
+  #refine dependency from Functions::Security::startFlow::refuseStart to UseCases::Driving::StartVehicle::askForBrake;
+  #refine dependency from Functions::Security::stopFlow::readStopRequest to UseCases::Driving::StopVehicle::pressStart;
+  #refine dependency from Functions::Security::stopFlow::disableDrive to UseCases::Driving::StopVehicle::shutDown;
+  #refine dependency from Functions::Security::stopFlow::switchOffHighVoltage to UseCases::Driving::StopVehicle::shutDown;
+  #refine dependency from Functions::Security::stopFlow::keepReady to UseCases::Driving::StopVehicle::askForPark;
 }

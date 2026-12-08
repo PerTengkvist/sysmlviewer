@@ -7,7 +7,7 @@ Part of `Climate`.
 ## Relations
 
 - Allocated to `climateSystem`.
-- Refines `AdjustClimate`.
+- Realizes (derived): `AdjustClimate`.
 
 ## Diagrams
 
