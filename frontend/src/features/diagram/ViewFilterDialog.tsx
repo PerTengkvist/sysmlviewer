@@ -11,7 +11,12 @@ type Props = {
   onClose: () => void
 }
 
-const MATCH_FIELDS: ViewFilterMatchField[] = ['name', 'stereotype', 'any']
+const MATCH_FIELDS: ViewFilterMatchField[] = [
+  'name',
+  'stereotype',
+  'type',
+  'any',
+]
 
 function newFilterId(): string {
   return `vf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -82,8 +87,15 @@ export function ViewFilterDialog({
         <div className="modal-body">
           <p className="muted settings-note">
             Enabled rows hide matching artefacts (and relations to them) in this
-            view. Pattern <code>*</code> is a wildcard. Field chooses whether to
-            match name, stereotype, or either.
+            view. Pattern <code>*</code> is a wildcard and must match the whole
+            value. Field chooses what the pattern is compared with: name,
+            stereotype, type, or any of them. Type compares with what an
+            element is typed by or specializes (<code>: T</code>, or{' '}
+            <code>:&gt; T</code> on a definition) and the definitions T
+            specializes, not the element&apos;s own name. <code>Function</code>{' '}
+            therefore hides <code>part def Security :&gt; Function</code> and
+            the parts typed by Security, but not the definition Function
+            itself, and not FunctionNode (use <code>Function*</code>).
           </p>
           <table className="requirement-table">
             <thead>

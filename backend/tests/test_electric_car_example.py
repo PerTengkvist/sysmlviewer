@@ -1566,3 +1566,25 @@ def test_view_tests_do_not_write_into_the_example(tmp_path, monkeypatch):
         else:
             test()
     assert _tree_bytes(src) == before
+
+
+def test_function_types_resolve():
+    elements = _load().elements
+    security = elements["Functions::Security"]
+    assert security.type_ref == "Function"
+    assert security.type_target_id == "Functions::Function"
+    node = elements["Functions::Security::authenticate"]
+    assert node.type_ref == "FunctionNode"
+    assert node.type_target_id == "Functions::FunctionNode"
+    base = elements["Functions::Function"]
+    assert base.type_ref is None
+    assert base.is_definition
+
+
+def test_view_payload_carries_type_target_id(tmp_path):
+    repo, project, service = open_example_copy(ROOT, tmp_path)
+    functions = service.get_view(project.id, "Functions::FunctionsView")
+    assert (
+        functions["semantic"]["Functions::Security"]["typeTargetId"]
+        == "Functions::Function"
+    )

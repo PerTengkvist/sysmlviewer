@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import type { SemanticElement } from '../../api'
 import type { ViewMode } from '../../settings'
 import { DiagramCanvas } from '../diagram/DiagramCanvas'
 import { markdownComponents } from '../docs/markdownComponents'
@@ -17,6 +18,8 @@ type Props = {
   selectedConnectionColor: string
   selectedConnectionLinewidthFactor: number
   connectionSeparation: number
+  /** Whole-project semantic, so type filters resolve like on screen. */
+  modelSemantic?: Record<string, SemanticElement>
   onDiagramReady: (diagramId: string) => void
 }
 
@@ -32,6 +35,7 @@ export function PrintSheet({
   selectedConnectionColor,
   selectedConnectionLinewidthFactor,
   connectionSeparation,
+  modelSemantic,
   onDiagramReady,
 }: Props) {
   const pageSizes = [...new Set(pages.map(pageCssSize))]
@@ -79,6 +83,7 @@ export function PrintSheet({
                   <div className="print-diagram-canvas-host">
                     <DiagramCanvas
                       view={d.viewPayload}
+                      modelSemantic={modelSemantic}
                       diagramEpoch={0}
                       printMode
                       viewMode={viewMode}

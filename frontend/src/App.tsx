@@ -2194,6 +2194,7 @@ export default function App() {
             settings.selectedConnectionLinewidthFactor
           }
           connectionSeparation={settings.connectionSeparation}
+          modelSemantic={project?.semantic}
           onDiagramReady={onPrintDiagramReady}
         />
       )}

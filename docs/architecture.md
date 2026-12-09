@@ -79,6 +79,8 @@ The three realization modes read one derivation, `domain/realization.py` (`deriv
 
 Frontend `DiagramCanvas` dispatches to mode-specific React Flow builders under `features/diagram/modes/`.
 
+Two filters apply to a view. The SysML `filter` statement runs first, in the backend, and decides which elements the payload holds. The view filter rows (`viewFilters`, saved per view and edited in the view-filter dialog) run afterwards in the frontend (`features/diagram/viewFilters.ts`, through `filterViewPayload`) and can only narrow what the payload holds. A row matches `name`, `stereotype`, `type` (the written `typeRef` and the names along the `typeTargetId` chain) or `any` of them.
+
 An `actionFlow` payload also has `performers: {actionId: [partId]}`: the parts that perform each step through `perform flow.step;` (`domain/perform.py`). Those parts are in `semantic` for their names but are not drawn. It also has `hasViewLayout`: true when the positions come from the view's own `views/<name>.json`, false when they are project defaults; the flow direction (TD/LR) is read from the positions only in the first case.
 
 ### VisualizationObject (node)

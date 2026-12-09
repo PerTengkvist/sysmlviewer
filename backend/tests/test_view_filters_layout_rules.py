@@ -126,3 +126,31 @@ package P {
     )
     assert patched.status_code == 200
     assert patched.json()["semantic"][dep_id]["metadataKeywords"] == ["Mount"]
+
+
+def test_view_filters_type_field_roundtrip(tmp_path: Path):
+    client, project_id, view_id = _client(tmp_path)
+    filters = [
+        {
+            "id": "f1",
+            "kind": "part",
+            "matchField": "type",
+            "namePattern": "Function*",
+            "enabled": True,
+        }
+    ]
+    patched = client.patch(
+        api_url(f"/projects/{project_id}/visualization"),
+        json={
+            "viewId": view_id,
+            "viewFilters": filters,
+            "structureNotation": "sysmlv2",
+        },
+    )
+    assert patched.status_code == 200
+    payload = client.get(
+        api_url(f"/projects/{project_id}/views/{view_id}"),
+        params={"levels": 5},
+    ).json()
+    assert payload["viewFilters"] == filters
+    assert payload["viewFilters"][0]["matchField"] == "type"

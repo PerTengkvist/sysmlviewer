@@ -129,6 +129,11 @@ Several settings decide how much a diagram shows:
 
 - **Hierarchical levels**: how many levels of nested parts are drawn. The default is set in Settings; a single diagram can override it under **Diagram levels** at the top of the Details panel (**Override global levels**).
 - **View filter**: click an empty part of the canvas so that Details shows the view itself, then click **view-filter** to filter out artefacts in that view.
+  - **Artefact** is the kind of element a row applies to (`part`, `dependency`, `port` and so on). **Field** is what the **Pattern** is compared with: `name`, `stereotype`, `type`, or `any` (name, stereotype or type).
+  - `type` matches what an element is typed by (`: T`, or `:> T` on a definition; on a usage `:>` is subsetting and sets no type) and the definitions that `T` specializes, by simple or qualified name. If a definition's own type cannot be resolved (for example a library that is not loaded), its written reference is used. With `part def Security :> Function;`, a row `part` / `type` / `Function` hides `Security` and every part typed by `Security`, but not the definition `Function` itself (use `name` for that).
+  - The pattern is a glob where only `*` is a wildcard. It must match the whole value and is case sensitive, so `Function` does not match `FunctionNode`; use `Function*` for both.
+  - On an action or a step, `type` compares the reference as written (for example `securityFlow.checkCredential`), not each part of the dotted path.
+  - A hidden element takes its children and its relations with it.
 - **Structure notation** and **Attributes** in Settings.
 - **View mode** in Settings switches between light and dark.
 
