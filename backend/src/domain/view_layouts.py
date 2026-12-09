@@ -509,17 +509,21 @@ def _normalize_view_filters(raw: Any) -> list[dict[str, Any]]:
         match_field = str(item.get("matchField") or "name").strip().lower()
         if match_field not in VIEW_FILTER_MATCH_FIELDS:
             match_field = "name"
-        out.append(
-            {
-                "id": row_id,
-                "kind": kind,
-                "matchField": match_field,
-                "namePattern": str(
-                    item.get("namePattern") or item.get("pattern") or "*"
-                ),
-                "enabled": bool(item.get("enabled")),
-            }
-        )
+        row: dict[str, Any] = {
+            "id": row_id,
+            "kind": kind,
+            "matchField": match_field,
+            "namePattern": str(
+                item.get("namePattern") or item.get("pattern") or "*"
+            ),
+            "enabled": bool(item.get("enabled")),
+        }
+        # `exclude` is the default and is never written, so legacy files stay
+        # byte-identical; an unknown mode is dropped.
+        raw_mode = item.get("mode")
+        if isinstance(raw_mode, str) and raw_mode.strip().lower() == "include":
+            row["mode"] = "include"
+        out.append(row)
     return out
 
 
