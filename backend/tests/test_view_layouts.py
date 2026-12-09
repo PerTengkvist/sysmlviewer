@@ -439,3 +439,20 @@ def test_apply_snapshot_stores_and_clears_port_label_offset():
 
     assert result.nodes["Pkg::p"].label_offset == {"x": 3.0, "y": 4.0}
     assert result.nodes["Pkg::q"].label_offset is None
+
+
+def test_unknown_match_field_falls_back_to_name():
+    layout = ViewLayout.from_dict(
+        {
+            "viewFilters": [
+                {
+                    "id": "f1",
+                    "kind": "part",
+                    "matchField": "role",
+                    "namePattern": "X",
+                    "enabled": True,
+                }
+            ]
+        }
+    )
+    assert layout.view_filters[0]["matchField"] == "name"

@@ -492,6 +492,9 @@ def _copy_sequence_layout(layout: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+VIEW_FILTER_MATCH_FIELDS = ("name", "stereotype", "type", "any")
+
+
 def _normalize_view_filters(raw: Any) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         return []
@@ -504,7 +507,7 @@ def _normalize_view_filters(raw: Any) -> list[dict[str, Any]]:
         if not row_id or not kind:
             continue
         match_field = str(item.get("matchField") or "name").strip().lower()
-        if match_field not in ("name", "stereotype", "any"):
+        if match_field not in VIEW_FILTER_MATCH_FIELDS:
             match_field = "name"
         out.append(
             {
