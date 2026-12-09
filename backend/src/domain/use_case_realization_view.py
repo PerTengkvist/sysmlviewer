@@ -10,8 +10,9 @@ deriving) down to one use case and lists the model elements the client needs to 
   it, and the logical parts those nodes are allocated to;
 - the function nodes and logical parts the use case reaches without a step: by a `#refine`
   from the node itself (`explicitNodes`, `explicitParts`, with their precision) or through a
-  function that refines the use case as a whole (`functionNodes`, `functionParts`). They get
-  lanes without steps. These are the sets of the realization endpoint, which the matrix, the
+  function that refines the use case as a whole (`functionNodes`, `functionParts`), or only
+  through the use cases it includes (`includedNodes`, `includedParts`, with the included use
+  cases they come from; never also explicit). They get lanes without steps. These are the sets of the realization endpoint, which the matrix, the
   chain and Details read.
 
 Nothing is derived here beyond choosing what to show; the client only reads the slice.
@@ -26,7 +27,7 @@ from typing import Any
 
 from domain.models import ArtifactKind, SemanticElement, ViewDef
 from domain.perform import is_perform, resolve_perform_target
-from domain.realization import UNREALIZED_SYSTEM_STEP, Realization, function_ids
+from domain.realization import UNREALIZED_SYSTEM_STEP, Precision, Realization, function_ids
 from domain.realization_labels import unambiguous_labels
 
 
@@ -63,6 +64,8 @@ class RealizationFlow:
             functionParts={p: f for p, f in real["functionParts"].items() if p in shown and f in shown},
             explicitNodes={n: x for n, x in real["explicitNodes"].items() if n in shown},
             explicitParts={p: x for p, x in real["explicitParts"].items() if p in shown},
+            includedNodes={n: keep(us) for n, us in real["includedNodes"].items() if n in shown},
+            includedParts={p: keep(us) for p, us in real["includedParts"].items() if p in shown},
             calls=[c for c in real["calls"] if c["id"] in shown],
         )
         return RealizationFlow(
@@ -186,21 +189,42 @@ def build_realization_flow(
     function_nodes = dict(r.uc_function_nodes.get(use_case_id, {}))
     function_parts = dict(r.uc_function_parts.get(use_case_id, {}))
     # What a `#refine` from the node itself gives the use case, and the parts of those nodes.
-    explicit_nodes = {
-        n: p for n, p in r.uc_nodes.get(use_case_id, {}).items() if n not in nodes and n not in function_nodes
-    }
+    # What the use case has only through the use cases it includes is not explicit: it is
+    # listed apart (`includedNodes`, `includedParts`) with the included use cases it comes from.
+    calls = _calls(semantic, uc, views)
+    called = _unique([str(c["calledUseCaseId"]) for c in calls])
+    via_include = r.via_include.get(use_case_id, set())
+
+    def _included(key: str, owned: dict[str, dict[str, Precision]]) -> list[str]:
+        return [c for c in called if key in owned.get(c, {})]
+
+    explicit_nodes: dict[str, Precision] = {}
+    included_nodes: dict[str, list[str]] = {}
+    for n, x in r.uc_nodes.get(use_case_id, {}).items():
+        if n in nodes or n in function_nodes:
+            continue
+        if n in via_include:
+            included_nodes[n] = _included(n, r.uc_nodes)
+        else:
+            explicit_nodes[n] = x
     reached_parts = {p for n in nodes for p in r.node_parts.get(n, [])}
-    explicit_parts = {
-        p: x for p, x in r.uc_parts.get(use_case_id, {}).items() if p not in reached_parts
-    }
+    explicit_parts: dict[str, Precision] = {}
+    included_parts: dict[str, list[str]] = {}
+    for p, x in r.uc_parts.get(use_case_id, {}).items():
+        if p in reached_parts:
+            continue
+        if p in via_include:
+            included_parts[p] = _included(p, r.uc_parts)
+        else:
+            explicit_parts[p] = x
     node_functions = {
         n: list(fns)
         for n, fns in r.uc_node_functions.get(use_case_id, {}).items()
         if n in nodes
     }
     # The frame of an explicit node's lane: the function that owns it.
-    functions_of_model = function_ids(semantic) if explicit_nodes else set()
-    for n in explicit_nodes:
+    functions_of_model = function_ids(semantic) if explicit_nodes or included_nodes else set()
+    for n in [*explicit_nodes, *included_nodes]:
         owner = semantic.get(semantic[n].parent_id or "")
         if owner is not None and owner.id in functions_of_model:
             node_functions[n] = [owner.id]
@@ -222,15 +246,15 @@ def build_realization_flow(
             ids.append(flow)  # type: ignore[arg-type]
             ids.extend(c for c in semantic[flow].children if c in semantic)  # type: ignore[index]
     ids.extend(functions)
-    lane_nodes = _unique(nodes + list(explicit_nodes) + list(function_nodes))
+    lane_nodes = _unique(nodes + list(explicit_nodes) + list(included_nodes) + list(function_nodes))
     ids.extend(lane_nodes)
     lane_targets = {n: list(r.node_parts.get(n, [])) for n in lane_nodes if r.node_parts.get(n)}
     ids.extend(p for ps in lane_targets.values() for p in ps)
     ids.extend(explicit_parts)
+    ids.extend(included_parts)
     ids.extend(function_parts)
     ids.extend(actors)
 
-    calls = _calls(semantic, uc, views)
     for call in calls:
         ids.append(call["calledUseCaseId"])
 
@@ -253,11 +277,14 @@ def build_realization_flow(
         "functionParts": function_parts,
         "explicitNodes": explicit_nodes,
         "explicitParts": explicit_parts,
+        "includedNodes": included_nodes,
+        "includedParts": included_parts,
         "calls": calls,
     }
     labelled = _unique(
-        actors + lane_nodes + functions + realizers + list(explicit_parts) + list(function_parts)
+        actors + lane_nodes + functions + realizers + list(explicit_parts) + list(included_parts) + list(function_parts)
         + [p for ps in lane_targets.values() for p in ps]
+        + [u for us in (*included_nodes.values(), *included_parts.values()) for u in us]
     )
     out.labels = unambiguous_labels(semantic, labelled)
     return out

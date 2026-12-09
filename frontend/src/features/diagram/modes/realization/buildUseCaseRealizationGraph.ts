@@ -261,6 +261,7 @@ export function buildUseCaseRealizationGraph(opts: UseCaseRealizationGraphOpts):
       minWidth: minWidths[id],
       headerHeight: LANE_HEADER_H,
       ...(l.reach ? { reach: l.reach } : {}),
+      ...(l.includedUseCases ? { includedUseCases: l.includedUseCases } : {}),
       artifactId: l.kind === 'system' || l.kind === 'unallocated' ? undefined : id,
     }
     return {

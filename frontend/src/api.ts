@@ -428,6 +428,10 @@ export interface UseCaseFlowRealization {
   explicitNodes: Record<string, RealizationPrecision>
   /** Logical part -> precision, for the parts the use case reaches without a step of its own. */
   explicitParts: Record<string, RealizationPrecision>
+  /** Function node -> the included use cases it realizes, for the nodes the use case has only through `include` (never also explicit). */
+  includedNodes: Record<string, string[]>
+  /** Logical part -> the included use cases it realizes, for the parts the use case has only through `include`. */
+  includedParts: Record<string, string[]>
   /** `perform X;` and `include use case X;` steps of a composite use case, in order. `viewId`: the view to open for the call (its activity view first), if the use case has one. */
   calls: { id: string; calledUseCaseId: string; viewId: string | null }[]
 }
