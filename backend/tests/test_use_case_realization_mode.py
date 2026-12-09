@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from adapters.api.app import create_app
 from domain.diagram_mode import expected_root_kinds, resolve_diagram_mode
 from domain.models import ArtifactKind, SemanticElement, ViewDef
-from helpers import add_content_file, api_url
+from helpers import add_content_file, api_url, open_example_copy
 
 PROBE = (Path(__file__).parent / "fixtures" / "realization_probe.sysml").read_text(
     encoding="utf-8"
@@ -423,3 +423,129 @@ def test_electric_car_copy_with_a_use_case_flow_is_reasonable(tmp_path: Path):
         assert node in start["semantic"]
     security = client.get(api_url(f"/projects/{project['id']}/views/CarFlows::SecurityFlow")).json()
     assert security["diagramMode"] == "actionFlow"
+
+
+def test_what_a_composite_has_only_through_include_is_not_explicit(tmp_path: Path):
+    """Drive includes Start and Unlock: their nodes and parts are `included*`, never `explicit*`."""
+    client, pid = _client(tmp_path)
+    real = _view(client, pid, "DriveFlow")["flowRealization"]
+    assert real["explicitNodes"] == {} and real["explicitParts"] == {}
+    assert real["includedNodes"], "the nodes of the included use cases still get lanes"
+    assert set(real["includedNodes"]) == {AUTH, IMMO, LOCKS}
+    assert real["includedNodes"][AUTH] == [START]
+    assert real["includedNodes"][LOCKS] == [UNLOCK]
+    assert set(real["includedParts"]) == {VC, BC}
+    assert real["includedParts"][VC] == [START]
+    # A node of the included use case stays what it is there: explicit or step reached.
+    assert _view(client, pid, "MixedFlow")["flowRealization"]["includedNodes"] == {}
+
+
+def test_a_node_that_is_explicit_and_included_stays_explicit(tmp_path: Path):
+    client = TestClient(create_app(data_dir=tmp_path))
+    pid = client.post(api_url("/projects"), json={"name": "C"}).json()["id"]
+    model = _model().rstrip().removesuffix("}") + """
+  package Both {
+    part def Fn { part n { perform flow.s1; } action flow { action s1; first start; then s1; then done; } }
+    use case def Inner { action x; }
+    use case def Outer { include use case Inner; }
+    #refine dependency from Both::Fn::n to Both::Inner;
+    #refine dependency from Both::Fn::n to Both::Outer;
+  }
+}
+"""
+    add_content_file(client, pid, tmp_path, "probe.sysml", model)
+    add_content_file(
+        client, pid, tmp_path, "views.sysml",
+        "package FlowViews { view BothFlow : ActionFlowView { expose RealizationProbe::Both::Outer; } }\n",
+    )
+    real = _view(client, pid, "BothFlow")["flowRealization"]
+    node = f"{P}::Both::Fn::n"
+    assert real["explicitNodes"] == {node: "explicit"}
+    assert real["includedNodes"] == {}
+
+
+def test_electric_car_drive_and_park_realize_only_through_include(tmp_path: Path):
+    src = Path(__file__).resolve().parents[2] / "examples" / "electric_car"
+    open_example_copy(src, tmp_path)
+    client = TestClient(create_app(workspace=tmp_path / "electric_car"))
+    project = client.get(api_url("/session")).json()["project"]
+    expected = {
+        "Drive": {"StartVehicle", "ChangeGear", "Accelerate", "TurnLeft", "TurnRight", "Brake"},
+        "Park": {"StopVehicle", "Lock"},
+    }
+    for name, included in expected.items():
+        payload = client.get(
+            api_url(f"/projects/{project['id']}/views/FunctionTraceability::{name}RealizationView")
+        ).json()
+        real = payload["flowRealization"]
+        assert real["explicitNodes"] == {} and real["explicitParts"] == {}, name
+        assert real["includedNodes"], name
+        named = {u.split("::")[-1] for us in real["includedNodes"].values() for u in us}
+        assert named <= included and named, name
+        for node in real["includedNodes"]:
+            assert node in payload["semantic"]
+        # Everything the endpoint gives the use case has a lane, none of it called explicit.
+        uc = f"UseCases::Driving::{name}"
+        api = client.get(api_url(f"/projects/{project['id']}/realization")).json()["useCases"][uc]
+        lanes = (
+            set(real["explicitNodes"]) | set(real["includedNodes"]) | set(real["functionNodes"])
+            | {n for ns in real["realizerNodes"].values() for n in ns}
+        )
+        assert api["nodes"] or api["functionNodes"], name
+        assert set(api["nodes"]) | set(api["functionNodes"]) <= lanes, name
+        parts = (
+            set(real["explicitParts"]) | set(real["includedParts"]) | set(real["functionParts"])
+            | {p for ps in payload["laneTargets"].values() for p in ps}
+        )
+        assert set(api["parts"]) | set(api["functionParts"]) <= parts, name
+
+
+_INC = """
+  package Inc {
+    part def Fn { part n { perform flow.s1; } part m { perform flow.s2; }
+      action flow { action s1; action s2; first start; then s1; then s2; then done; } }
+    use case def E { action e1; }
+    use case def C { action c1; }
+    use case def G { include use case E; then perform C; }
+    #refine dependency from Inc::Fn::n to Inc::E;
+    #refine dependency from Inc::Fn::n to Inc::C;
+    use case def A { include use case B; }
+    use case def B { include use case Cc; }
+    use case def Cc { action c; }
+    #refine dependency from Inc::Fn::m to Inc::Cc;
+  }
+"""
+_INC_VIEWS = """package IncViews {
+  view GFlow : ActionFlowView { expose RealizationProbe::Inc::G; }
+  view AFlow : ActionFlowView { expose RealizationProbe::Inc::A; }
+  view AParts : ActionFlowView { expose RealizationProbe::Inc::A; filter @SysML::PartUsage; }
+}
+"""
+
+
+def _inc_view(tmp_path: Path, name: str) -> dict:
+    client = TestClient(create_app(data_dir=tmp_path))
+    pid = client.post(api_url("/projects"), json={"name": "C"}).json()["id"]
+    add_content_file(client, pid, tmp_path, "probe.sysml", _model().rstrip().removesuffix("}") + _INC + "}\n")
+    add_content_file(client, pid, tmp_path, "views.sysml", _INC_VIEWS)
+    res = client.get(api_url(f"/projects/{pid}/views/IncViews::{name}?levels=2"))
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_a_perform_call_is_not_named_as_an_included_use_case(tmp_path: Path):
+    real = _inc_view(tmp_path, "GFlow")["flowRealization"]
+    assert real["includedNodes"] == {f"{P}::Inc::Fn::n": [f"{P}::Inc::E"]}
+
+
+def test_nested_includes_name_the_direct_include(tmp_path: Path):
+    real = _inc_view(tmp_path, "AFlow")["flowRealization"]
+    assert real["includedNodes"] == {f"{P}::Inc::Fn::m": [f"{P}::Inc::B"]}
+
+
+def test_a_filtered_view_keeps_the_included_use_cases_and_their_labels(tmp_path: Path):
+    payload = _inc_view(tmp_path, "AParts")
+    real = payload["flowRealization"]
+    b = f"{P}::Inc::B"
+    assert real["includedNodes"] == {f"{P}::Inc::Fn::m": [b]}
+    assert payload["realizationLabels"][b]

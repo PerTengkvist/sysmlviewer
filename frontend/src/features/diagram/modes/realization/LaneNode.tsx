@@ -2,6 +2,16 @@ import { NodeResizeControl, ResizeControlVariant, type NodeProps } from '@xyflow
 import { memo } from 'react'
 import type { LaneKind } from './expandRealizationFlow'
 
+export function laneTitle(d: Pick<LaneNodeData, 'reach' | 'includedUseCases'>): string | undefined {
+  if (d.reach === 'function') return 'Reached through its function: no step of the use case stands here'
+  if (d.reach === 'explicit') return 'Refines the use case itself: no step stands here'
+  if (d.reach === 'included') {
+    const names = d.includedUseCases?.length ? ` ${d.includedUseCases.join(', ')}` : ''
+    return `Realizes the included use case(s)${names}: no step of this use case stands here`
+  }
+  return undefined
+}
+
 export type LaneNodeData = {
   label: string
   laneId: string
@@ -11,8 +21,10 @@ export type LaneNodeData = {
   headerHeight: number
   /** The model element the lane stands for (an actor, node or part); none for system. */
   artifactId?: string
-  /** No step stands here: reached by an own `#refine` (explicit) or through the function. */
-  reach?: 'explicit' | 'function'
+  /** No step stands here: reached by an own `#refine` (explicit), through the function, or only through included use cases. */
+  reach?: 'explicit' | 'function' | 'included'
+  /** Names of the included use cases the lane realizes (reach `included`). */
+  includedUseCases?: string[]
 }
 
 const KIND_LABEL: Record<LaneKind, string> = {
@@ -28,14 +40,8 @@ function LaneNodeInner({ data, selected }: NodeProps) {
   const d = data as unknown as LaneNodeData
   return (
     <div
-      className={`rlane rlane-${d.kind}${d.reach === 'function' ? ' projected' : d.reach === 'explicit' ? ' explicit-link' : ''}${selected ? ' selected' : ''}`}
-      title={
-        d.reach === 'function'
-          ? 'Reached through its function: no step of the use case stands here'
-          : d.reach === 'explicit'
-            ? 'Refines the use case itself: no step stands here'
-            : undefined
-      }
+      className={`rlane rlane-${d.kind}${d.reach === 'function' ? ' projected' : d.reach === 'explicit' ? ' explicit-link' : d.reach === 'included' ? ' included-link' : ''}${selected ? ' selected' : ''}`}
+      title={laneTitle(d)}
       data-lane-id={d.laneId}
       data-lane-kind={d.kind}
     >

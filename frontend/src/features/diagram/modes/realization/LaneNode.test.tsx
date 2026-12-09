@@ -34,6 +34,14 @@ describe('LaneNode', () => {
     expect(render({})).not.toContain('explicit-link')
   })
 
+  it('says that a lane realizes the included use cases, naming them', () => {
+    const html = render({ reach: 'included', includedUseCases: ['StartVehicle', 'Brake'] })
+    expect(html).toContain('rlane-node included-link')
+    expect(html).toContain('Realizes the included use case(s) StartVehicle, Brake')
+    expect(html).not.toContain('Refines the use case itself')
+    expect(render({ reach: 'explicit' })).toContain('Refines the use case itself')
+  })
+
   it('draws the frame of a function with its name', () => {
     const props = { id: 'g', data: { label: 'Security', groupId: 'F::Security' }, selected: false } as unknown as NodeProps
     const html = renderToStaticMarkup(createElement(LaneGroupNode, props))

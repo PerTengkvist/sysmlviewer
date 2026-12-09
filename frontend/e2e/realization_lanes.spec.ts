@@ -247,7 +247,9 @@ test('DriveRealization draws the included use cases as call nodes that open thei
   // Drive has no steps of its own; what its included use cases reach (through include) are
   // lanes without steps: the function nodes, then system.
   await expect.poll(() => laneOrder(page)).toEqual([AUTH, IMMO, `${SEC}::locks`, 'system'])
-  await expect(page.locator(`${laneSel(AUTH)} .rlane`)).toHaveClass(/explicit-link|projected/)
+  await expect(page.locator(`${laneSel(AUTH)} .rlane`)).toHaveClass(/included-link/)
+  await expect(page.locator(`${laneSel(AUTH)} .rlane`)).not.toHaveClass(/explicit-link/)
+  await expect(page.locator(`${laneSel(AUTH)} .rlane`)).toHaveAttribute('title', /Realizes the included use case/)
   await page.locator(start).dblclick()
   // Start has a view of its own (StartRealization): its lanes appear.
   await expect(page.locator(laneSel(AUTH))).toBeVisible({ timeout: 30_000 })

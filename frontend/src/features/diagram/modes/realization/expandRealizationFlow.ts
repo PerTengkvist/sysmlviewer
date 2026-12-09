@@ -59,9 +59,12 @@ export type RealizationLane = {
   groupLabel?: string
   /**
    * No step stands here: the use case reaches the lane by a `#refine` from the node itself
-   * (`explicit`) or only through the function that refines it (`function`).
+   * (`explicit`), only through the function that refines it (`function`), or only through the
+   * use cases it includes (`included`).
    */
-  reach?: 'explicit' | 'function'
+  reach?: 'explicit' | 'function' | 'included'
+  /** Labels of the included use cases the lane realizes (reach `included`). */
+  includedUseCases?: string[]
 }
 
 export type ExpandedFlow = {
@@ -341,17 +344,29 @@ export function expandRealizationFlow(
       : undefined
   const middle = appearance.filter((l) => !actors.includes(l) && l !== SYSTEM_LANE && l !== UNALLOCATED_LANE)
   // What the use case reaches without a step has lanes without steps: by a `#refine` from the
-  // node itself (and the parts it allocates to), or only through the function that refines it.
-  const reach = new Map<string, 'explicit' | 'function'>()
+  // node itself (and the parts it allocates to), only through the function that refines it, or
+  // only through the use cases it includes.
+  const reach = new Map<string, 'explicit' | 'function' | 'included'>()
+  const includedOf = new Map<string, string[]>()
   if (mode !== 'blackbox') {
-    const ids = (kind: 'explicit' | 'function') => {
-      const nodes = Object.keys(kind === 'explicit' ? real.explicitNodes : real.functionNodes)
-      const parts = Object.keys(kind === 'explicit' ? real.explicitParts : real.functionParts)
+    const nodeSet = {
+      explicit: real.explicitNodes,
+      included: real.includedNodes,
+      function: real.functionNodes,
+    }
+    const partSet = {
+      explicit: real.explicitParts,
+      included: real.includedParts,
+      function: real.functionParts,
+    }
+    const ids = (kind: 'explicit' | 'included' | 'function') => {
+      const nodes = Object.keys(nodeSet[kind])
+      const parts = Object.keys(partSet[kind])
       return mode === 'whitebox'
         ? nodes.map((n) => [n, 'node'] as const)
         : [...nodes.flatMap((n) => targets[n] ?? []), ...parts].map((p) => [p, 'part'] as const)
     }
-    for (const kind of ['explicit', 'function'] as const) {
+    for (const kind of ['explicit', 'included', 'function'] as const) {
       for (const [id, laneKind] of ids(kind)) {
         if (middle.includes(id) || actors.includes(id)) continue
         lane(id, laneKind)
@@ -359,6 +374,16 @@ export function expandRealizationFlow(
         reach.set(id, kind)
       }
     }
+    // The included use cases a lane realizes: a part lane gathers those of its nodes.
+    const addIncluded = (id: string, ucs: string[]) => {
+      const mine = includedOf.get(id) ?? []
+      includedOf.set(id, [...mine, ...ucs.filter((u) => !mine.includes(u))])
+    }
+    for (const [n, ucs] of Object.entries(nodeSet.included)) {
+      if (mode === 'whitebox') addIncluded(n, ucs)
+      else for (const p of targets[n] ?? []) addIncluded(p, ucs)
+    }
+    if (mode === 'logical') for (const [p, ucs] of Object.entries(partSet.included)) addIncluded(p, ucs)
   }
   // The lanes of one function sit side by side, at the place of the group's first lane.
   const ordered: string[] = []
@@ -385,6 +410,7 @@ export function expandRealizationFlow(
       label,
       ...(group ? { group, groupLabel: nameOf(group) } : {}),
       ...(reach.has(id) ? { reach: reach.get(id) } : {}),
+      ...(reach.get(id) === 'included' ? { includedUseCases: (includedOf.get(id) ?? []).map(nameOf) } : {}),
     }
   })
   return { nodes, edges, lanes }

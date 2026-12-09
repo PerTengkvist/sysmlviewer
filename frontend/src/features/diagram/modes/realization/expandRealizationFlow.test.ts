@@ -482,3 +482,42 @@ describe('a function step that refines an actor step', () => {
     expect(n.coarse).toBeFalsy()
   })
 })
+
+describe('what the use case has only through the use cases it includes', () => {
+  const INC = 'UC::StartVehicle'
+  const included = {
+    stepRealizers: {},
+    coarseSteps: {},
+    unrealizedSteps: [],
+    realizerNodes: {},
+    realizerFunctions: {},
+    nodeFunctions: { [AUTH]: [SEC] },
+    includedNodes: { [AUTH]: [INC] },
+    includedParts: { [VC]: [INC] },
+  }
+
+  it('marks the node lane as included, with the names of the included use cases', () => {
+    const f = expandRealizationFlow(fixture({ realization: included }), 'whitebox')
+    expect(f.lanes.find((l) => l.id === AUTH)).toMatchObject({
+      reach: 'included',
+      includedUseCases: ['StartVehicle'],
+      group: SEC,
+    })
+  })
+
+  it('marks the part lane as included in logical mode', () => {
+    const f = expandRealizationFlow(fixture({ realization: included }), 'logical')
+    expect(f.lanes.find((l) => l.id === VC)).toMatchObject({ reach: 'included', kind: 'part' })
+  })
+
+  it('keeps a node that is also explicit explicit, and gives black box no lane', () => {
+    const both = { ...included, explicitNodes: { [AUTH]: 'explicit' as const } }
+    expect(expandRealizationFlow(fixture({ realization: both }), 'whitebox').lanes.find((l) => l.id === AUTH)?.reach).toBe(
+      'explicit',
+    )
+    expect(expandRealizationFlow(fixture({ realization: included }), 'blackbox').lanes.map((l) => l.id)).toEqual([
+      DRIVER,
+      'system',
+    ])
+  })
+})

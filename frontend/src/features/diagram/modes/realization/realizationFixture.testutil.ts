@@ -98,6 +98,8 @@ export function fixture(opts: Opts = {}): ViewPayload {
     functionParts: {},
     explicitNodes: {},
     explicitParts: {},
+    includedNodes: {},
+    includedParts: {},
     calls: [],
     ...opts.realization,
   }
