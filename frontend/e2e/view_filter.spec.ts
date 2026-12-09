@@ -29,7 +29,7 @@ async function openFilterDialog(page: Page, view: string = VIEW) {
     await page.locator(`.tree-label[title="${view}"]`).first().click()
   }
   await button.click()
-  const dlg = page.getByRole('dialog', { name: 'Filter out artefacts in view' })
+  const dlg = page.getByRole('dialog', { name: 'Filter artefacts in view' })
   await dlg.waitFor()
   return dlg
 }

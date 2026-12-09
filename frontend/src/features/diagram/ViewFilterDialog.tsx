@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { SemanticElement, ViewFilterRow } from '../../api'
+import type { SemanticElement, ViewFilterMode, ViewFilterRow } from '../../api'
 import { kindsInSemantic, type ViewFilterMatchField } from './viewFilters'
 import { useDialogDraft } from './dialogDraft'
 
@@ -20,6 +20,17 @@ const MATCH_FIELDS: ViewFilterMatchField[] = [
 
 function newFilterId(): string {
   return `vf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function newFilterRow(kind: string): ViewFilterRow {
+  return {
+    id: newFilterId(),
+    kind,
+    mode: 'exclude',
+    matchField: 'name',
+    namePattern: '*',
+    enabled: false,
+  }
 }
 
 export function ViewFilterDialog({
@@ -43,17 +54,7 @@ export function ViewFilterDialog({
   }
 
   const addRow = () => {
-    const kind = kinds[0] || 'part'
-    const next = [
-      ...draft,
-      {
-        id: newFilterId(),
-        kind,
-        matchField: 'name' as const,
-        namePattern: '*',
-        enabled: false,
-      },
-    ]
+    const next = [...draft, newFilterRow(kinds[0] || 'part')]
     setDraft(next)
     onChange(next)
   }
@@ -75,19 +76,22 @@ export function ViewFilterDialog({
       <div
         className="modal-dialog modal-view-filter"
         role="dialog"
-        aria-label="Filter out artefacts in view"
+        aria-label="Filter artefacts in view"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="modal-header">
-          <h2>Filter out artefacts in view</h2>
+          <h2>Filter artefacts in view</h2>
           <button type="button" onClick={onClose} aria-label="Close">
             ×
           </button>
         </header>
         <div className="modal-body">
           <p className="muted settings-note">
-            Enabled rows hide matching artefacts (and relations to them) in this
-            view. Pattern <code>*</code> is a wildcard and must match the whole
+            Mode <em>hide</em> removes matching artefacts (and relations to them)
+            from this view. Mode <em>show only</em> keeps matching artefacts and
+            hides the others, but only limits the selected artefact kind: other
+            kinds are untouched, ancestors of a match and the view&apos;s root
+            elements stay, and hide wins over show only. Pattern <code>*</code> is a wildcard and must match the whole
             value. Field chooses what the pattern is compared with: name,
             stereotype, type, or any of them. Type compares with what an
             element is typed by or specializes (<code>: T</code>, or{' '}
@@ -100,6 +104,7 @@ export function ViewFilterDialog({
           <table className="requirement-table">
             <thead>
               <tr>
+                <th>Mode</th>
                 <th>Artefact</th>
                 <th>Field</th>
                 <th>Pattern</th>
@@ -110,6 +115,20 @@ export function ViewFilterDialog({
             <tbody>
               {draft.map((row) => (
                 <tr key={row.id}>
+                  <td>
+                    <select
+                      value={row.mode || 'exclude'}
+                      onChange={(e) =>
+                        updateRow(row.id, {
+                          mode: e.target.value as ViewFilterMode,
+                        })
+                      }
+                      aria-label="Filter mode"
+                    >
+                      <option value="exclude">hide</option>
+                      <option value="include">show only</option>
+                    </select>
+                  </td>
                   <td>
                     <select
                       value={row.kind}
