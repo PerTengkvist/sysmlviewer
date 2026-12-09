@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from domain.control_nodes import CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
+from domain.control_nodes import BRANCHING_NODE_TYPES, CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
 from domain.models import ArtifactKind, SemanticElement
 from domain.name_resolution import ImportSpec, NameResolver, is_perform_stub
 from domain.occurrence import MATERIALIZED, FeatureIndex, in_occurrence, resolve_message_end
@@ -57,6 +57,8 @@ class _Scope:
     brace_depth: int = 0
     last_flow_step: str | None = None  # unqualified name of last flow occurrence
     branch_ends: list[str] | None = None  # open if/else branch tips awaiting merge
+    # fork or decide whose branches follow: each `then <ref>;` starts from it (B7)
+    branch_from: str | None = None
 
 
 @dataclass
@@ -844,6 +846,9 @@ class SubsetSysmlParser:
                 for end in scope.branch_ends:
                     add_flow_succession(end, target_name)
                 scope.branch_ends = None
+                scope.branch_from = None
+            elif scope.branch_from:
+                add_flow_succession(scope.branch_from, target_name)
             elif scope.last_flow_step:
                 add_flow_succession(scope.last_flow_step, target_name)
             scope.last_flow_step = target_name
@@ -1992,6 +1997,7 @@ class SubsetSysmlParser:
                 if scope:
                     scope.last_flow_step = name
                     scope.branch_ends = None
+                    scope.branch_from = name if tok.value in BRANCHING_NODE_TYPES else None
                 continue
 
             if tok.kind == "ident" and tok.value == "action":
@@ -2025,6 +2031,10 @@ class SubsetSysmlParser:
                 state.elements[element_id] = el
                 if not is_def and in_flow_scope():
                     state.declared_flow_ids.add(element_id)
+                    scope = current_scope()
+                    scope.last_flow_step = name
+                    scope.branch_ends = None
+                    scope.branch_from = None
                 if peek() and peek().value == "{":
                     take()
                     state.scopes.append(
@@ -2108,6 +2118,7 @@ class SubsetSysmlParser:
                 if scope:
                     scope.last_flow_step = name
                     scope.branch_ends = None
+                    scope.branch_from = None
                 if peek() and peek().value == "then":
                     # handled by falling through would skip; parse inline then target
                     take()
@@ -2190,6 +2201,7 @@ class SubsetSysmlParser:
                     scope = current_scope()
                     if scope:
                         scope.last_flow_step = None
+                        scope.branch_from = None
                         scope.branch_ends = ends
                     continue
 
@@ -2207,6 +2219,9 @@ class SubsetSysmlParser:
                     elif peek() and peek().value == ";":
                         take()
                     link_from_previous(name)
+                    scope = current_scope()
+                    if scope:
+                        scope.branch_from = name if kind_word in BRANCHING_NODE_TYPES else None
                     continue
 
                 # then perform [action] ref; | then action name; | then name;
