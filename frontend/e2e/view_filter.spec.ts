@@ -107,4 +107,49 @@ test.describe('type field', () => {
       page.locator('.react-flow__node[data-id="Functions::Security"]'),
     ).toHaveCount(0)
   })
+
+  test('a show-only type row keeps only the functions', async ({ page }) => {
+    // An Energy dependency between two functions, taken from the view payload.
+    const payload = await (
+      await page.request.get(
+        `/api/projects/${projectId}/views/${encodeURIComponent(FUNCTIONS_VIEW)}`,
+        { params: { levels: 5 } },
+      )
+    ).json()
+    const energy = Object.values<{ id: string; kind: string; metadataKeywords?: string[] }>(
+      payload.semantic,
+    ).find((e) => e.kind === 'dependency' && e.metadataKeywords?.includes('Energy'))
+    expect(energy, 'an Energy dependency in FunctionsView').toBeTruthy()
+
+    await openView(page, FUNCTIONS_VIEW)
+    const dlg = await openFilterDialog(page, FUNCTIONS_VIEW)
+    await dlg.getByRole('button', { name: 'Add filter row' }).click()
+    await dlg.getByLabel('Filter mode').last().selectOption('include')
+    await dlg.getByLabel('Artefact kind').last().selectOption('part')
+    await dlg.getByLabel('Match field').last().selectOption('type')
+    const pattern = dlg.getByLabel('Filter pattern').last()
+    await pattern.fill('Function')
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+    )
+    await pattern.blur()
+    await saved
+    const enabled = page.waitForResponse(
+      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+    )
+    await dlg.getByLabel('Filter status').last().check()
+    await enabled
+    await dlg.getByRole('button', { name: 'Close' }).click()
+
+    const node = (id: string) => page.locator(`.react-flow__node[data-id="${id}"]`)
+    await expect(node('Functions::Security')).toHaveCount(1)
+    await expect(node('Functions::Charging')).toHaveCount(1)
+    await expect(node('Functions::Function')).toHaveCount(0)
+    await expect(node('Functions::FunctionNode')).toHaveCount(0)
+    await expect(page.locator(`[data-testid="rf__edge-${energy!.id}"]`)).toHaveCount(1)
+
+    await openView(page, FUNCTIONS_VIEW)
+    const again = await openFilterDialog(page, FUNCTIONS_VIEW)
+    await expect(again.getByLabel('Filter mode').last()).toHaveValue('include')
+  })
 })
