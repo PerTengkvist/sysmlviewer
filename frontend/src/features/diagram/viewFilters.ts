@@ -27,7 +27,9 @@ function lastSegment(name: string): string {
 
 /**
  * Names an element is "of type": the written typeRef, its last segment and the
- * names along the typeTargetId chain. The element's own name is not included.
+ * names (and qualified names) along the typeTargetId chain. Where a link in
+ * the chain did not resolve, the written typeRef of that definition is used.
+ * The element's own name is not included.
  */
 export function typeNames(
   el: SemanticElement,
@@ -48,7 +50,13 @@ export function typeNames(
     const def = lookup[id]
     if (!def) break
     add(def.name)
+    add(def.id)
     id = def.typeTargetId
+    if (!id && def.typeRef) {
+      // The definition's own type did not resolve: use the written reference.
+      add(def.typeRef)
+      add(lastSegment(def.typeRef))
+    }
   }
   return names
 }
@@ -66,20 +74,22 @@ function matchesPattern(
     const names = typesOf(el)
     return names.length ? names.some((n) => matchName(p, n)) : matchName(p, '')
   }
-  if (field === 'name') return matchName(p, el.name)
   if (field === 'type') return byType()
   if (field === 'stereotype') {
     const keywords = el.metadataKeywords || []
     if (!keywords.length) return matchName(p, '')
     return keywords.some((kw) => matchName(p, kw)) || matchName(p, stereotypeText(el))
   }
-  // any: name, stereotype or type
-  if (matchName(p, el.name)) return true
-  const keywords = el.metadataKeywords || []
-  if (keywords.some((kw) => matchName(p, kw)) || matchName(p, stereotypeText(el))) {
-    return true
+  if (field === 'any') {
+    if (matchName(p, el.name)) return true
+    const keywords = el.metadataKeywords || []
+    if (keywords.some((kw) => matchName(p, kw)) || matchName(p, stereotypeText(el))) {
+      return true
+    }
+    return typesOf(el).some((n) => matchName(p, n))
   }
-  return typesOf(el).some((n) => matchName(p, n))
+  // Unknown field: acts as name, like the backend.
+  return matchName(p, el.name)
 }
 
 /**

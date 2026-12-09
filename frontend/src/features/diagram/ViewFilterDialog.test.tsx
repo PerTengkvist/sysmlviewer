@@ -45,6 +45,8 @@ describe('ViewFilterDialog field', () => {
   })
 
   it('help text mentions type', () => {
-    expect(render()).toMatch(/Type matches the definition and its specializations/)
+    const html = render()
+    expect(html).toMatch(/Type compares with what an element is typed by or specializes/)
+    expect(html).toMatch(/not the element&#x27;s own name/)
   })
 })

@@ -424,9 +424,36 @@ describe('type field', () => {
       typeRef: 'Function',
       typeTargetId: 'F::Function',
     }
-    expect(() =>
+    const names = typeNames(f.semantic['F::Function'], f.semantic)
+    expect(names).toEqual(['FunctionNode', 'F::FunctionNode'])
+    expect(
       hidden([row({ matchField: 'type', namePattern: 'Nope' })], undefined, f),
-    ).not.toThrow()
+    ).not.toContain('F::Function')
+  })
+
+  it('matches the qualified name of a definition in the chain', () => {
+    const h = hidden([row({ matchField: 'type', namePattern: 'F::Function' })])
+    expect(h).toEqual(expect.arrayContaining(['F::Security', 'F::Charging', 'L::sec']))
+    expect(h).not.toContain('F::Function')
+  })
+
+  it('uses the written typeRef of a definition whose type did not resolve', () => {
+    const f = fixture()
+    f.semantic['F::Security'] = {
+      ...f.semantic['F::Security'],
+      typeRef: 'Lib::Function',
+      typeTargetId: null,
+    }
+    const h = hidden([row({ matchField: 'type', namePattern: 'Function' })], undefined, f)
+    expect(h).toContain('L::sec')
+    expect(hidden([row({ matchField: 'type', namePattern: 'Lib::Function' })], undefined, f)).toContain('L::sec')
+  })
+
+  it('an unknown field acts as name', () => {
+    const h = hidden([
+      row({ matchField: 'role' as ViewFilterRow['matchField'], namePattern: 'vc' }),
+    ])
+    expect(h).toEqual(['L::vc'])
   })
 
   it('glob on type', () => {
@@ -441,9 +468,12 @@ describe('type field', () => {
     expect(h).toContain('F::Charging')
     // auth (FunctionNode) is not matched by itself, only hidden as a child of Security.
     const f = fixture()
-    const keep = { ...f.semantic['F::Security'], parentId: null }
-    f.semantic['F::Security::auth'] = { ...f.semantic['F::Security::auth'], parentId: null }
-    f.semantic['F::Security'] = { ...keep, name: 'Other', typeRef: null, typeTargetId: null }
+    f.semantic['F::Security'] = {
+      ...f.semantic['F::Security'],
+      name: 'Other',
+      typeRef: null,
+      typeTargetId: null,
+    }
     expect(
       hidden([row({ matchField: 'any', namePattern: 'Function' })], undefined, f),
     ).not.toContain('F::Security::auth')
@@ -456,6 +486,7 @@ describe('type field', () => {
       'F::Security',
       'Security',
       'Function',
+      'F::Function',
     ])
   })
 

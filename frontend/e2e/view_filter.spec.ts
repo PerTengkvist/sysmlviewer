@@ -82,9 +82,16 @@ test.describe('type field', () => {
     await dlg.getByLabel('Match field').last().selectOption('type')
     const pattern = dlg.getByLabel('Filter pattern').last()
     await pattern.fill('Function')
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+    )
     await pattern.blur()
+    await saved
+    const enabled = page.waitForResponse(
+      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+    )
     await dlg.getByLabel('Filter status').last().check()
-    await page.waitForTimeout(800)
+    await enabled
     await dlg.getByRole('button', { name: 'Close' }).click()
 
     await expect(security).toHaveCount(0)
@@ -96,5 +103,8 @@ test.describe('type field', () => {
     const again = await openFilterDialog(page, FUNCTIONS_VIEW)
     await expect(again.getByLabel('Match field').last()).toHaveValue('type')
     await expect(again.getByLabel('Filter pattern').last()).toHaveValue('Function')
+    await expect(
+      page.locator('.react-flow__node[data-id="Functions::Security"]'),
+    ).toHaveCount(0)
   })
 })

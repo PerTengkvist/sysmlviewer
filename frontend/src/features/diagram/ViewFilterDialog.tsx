@@ -89,10 +89,13 @@ export function ViewFilterDialog({
             Enabled rows hide matching artefacts (and relations to them) in this
             view. Pattern <code>*</code> is a wildcard and must match the whole
             value. Field chooses what the pattern is compared with: name,
-            stereotype, type, or any of them. Type matches the definition and
-            its specializations: <code>Function</code> matches what is typed by
-            Function or by a definition that specializes it, but not
-            FunctionNode (use <code>Function*</code>).
+            stereotype, type, or any of them. Type compares with what an
+            element is typed by or specializes (<code>: T</code>, or{' '}
+            <code>:&gt; T</code> on a definition) and the definitions T
+            specializes, not the element&apos;s own name. <code>Function</code>{' '}
+            therefore hides <code>part def Security :&gt; Function</code> and
+            the parts typed by Security, but not the definition Function
+            itself, and not FunctionNode (use <code>Function*</code>).
           </p>
           <table className="requirement-table">
             <thead>

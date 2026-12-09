@@ -1946,6 +1946,7 @@ export function DiagramCanvas({
       mode,
       applySequenceLayout,
       view,
+      modelSemantic,
       renderViewMode,
       selectedConnectionColor,
       selectedConnectionLinewidthFactor,
