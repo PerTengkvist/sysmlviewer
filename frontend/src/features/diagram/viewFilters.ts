@@ -1,22 +1,14 @@
 import type {
-  ArtifactKind,
   SemanticElement,
+  ViewFilterMatchField,
+  ViewFilterRow,
   VisualizationEdge,
   VisualizationNode,
 } from '../../api'
 import { matchName } from './namePattern'
 import { isRelationElement, isRelationKind } from './relationKinds'
 
-export type ViewFilterMatchField = 'name' | 'stereotype' | 'any'
-
-export type ViewFilterRow = {
-  id: string
-  kind: ArtifactKind | string
-  /** Which property the pattern matches. Defaults to name. */
-  matchField?: ViewFilterMatchField
-  namePattern: string
-  enabled: boolean
-}
+export type { ViewFilterMatchField, ViewFilterRow }
 
 export type FilteredVisualization = {
   nodes: Record<string, VisualizationNode>
@@ -27,22 +19,66 @@ function stereotypeText(el: SemanticElement): string {
   return (el.metadataKeywords || []).join(', ')
 }
 
+function lastSegment(name: string): string {
+  const i = name.lastIndexOf('::')
+  return i >= 0 ? name.slice(i + 2) : name
+}
+
+/**
+ * Names an element is "of type": the written typeRef, its last segment and the
+ * names along the typeTargetId chain. The element's own name is not included.
+ */
+export function typeNames(
+  el: SemanticElement,
+  lookup: Record<string, SemanticElement>,
+): string[] {
+  const names: string[] = []
+  const add = (n: string | null | undefined) => {
+    if (n && !names.includes(n)) names.push(n)
+  }
+  if (el.typeRef) {
+    add(el.typeRef)
+    add(lastSegment(el.typeRef))
+  }
+  const seen = new Set<string>([el.id])
+  let id = el.typeTargetId
+  while (id && !seen.has(id)) {
+    seen.add(id)
+    const def = lookup[id]
+    if (!def) break
+    add(def.name)
+    id = def.typeTargetId
+  }
+  return names
+}
+
+type TypeNamesOf = (el: SemanticElement) => string[]
+
 function matchesPattern(
   el: SemanticElement,
   field: ViewFilterMatchField,
   pattern: string,
+  typesOf: TypeNamesOf,
 ): boolean {
   const p = pattern || '*'
+  const byType = () => {
+    const names = typesOf(el)
+    return names.length ? names.some((n) => matchName(p, n)) : matchName(p, '')
+  }
   if (field === 'name') return matchName(p, el.name)
+  if (field === 'type') return byType()
   if (field === 'stereotype') {
     const keywords = el.metadataKeywords || []
     if (!keywords.length) return matchName(p, '')
     return keywords.some((kw) => matchName(p, kw)) || matchName(p, stereotypeText(el))
   }
-  // any: name or stereotype
+  // any: name, stereotype or type
   if (matchName(p, el.name)) return true
   const keywords = el.metadataKeywords || []
-  return keywords.some((kw) => matchName(p, kw)) || matchName(p, stereotypeText(el))
+  if (keywords.some((kw) => matchName(p, kw)) || matchName(p, stereotypeText(el))) {
+    return true
+  }
+  return typesOf(el).some((n) => matchName(p, n))
 }
 
 /**
@@ -54,6 +90,7 @@ export function applyViewFilters(
   semantic: Record<string, SemanticElement>,
   visualization: FilteredVisualization,
   filters: ViewFilterRow[],
+  opts?: { modelSemantic?: Record<string, SemanticElement> },
 ): {
   semantic: Record<string, SemanticElement>
   visualization: FilteredVisualization
@@ -64,12 +101,22 @@ export function applyViewFilters(
   }
 
   const hidden = new Set<string>()
+  const lookup = { ...opts?.modelSemantic, ...semantic }
+  const typeCache = new Map<string, string[]>()
+  const typesOf: TypeNamesOf = (el) => {
+    let names = typeCache.get(el.id)
+    if (!names) {
+      names = typeNames(el, lookup)
+      typeCache.set(el.id, names)
+    }
+    return names
+  }
 
   const matchesFilter = (el: SemanticElement): boolean =>
     active.some((f) => {
       if (f.kind !== el.kind) return false
       const field: ViewFilterMatchField = f.matchField || 'name'
-      return matchesPattern(el, field, f.namePattern || '*')
+      return matchesPattern(el, field, f.namePattern || '*', typesOf)
     })
 
   // First pass: directly matching elements

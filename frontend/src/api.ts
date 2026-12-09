@@ -259,11 +259,13 @@ export type IconLibrariesPayload = {
   libraries: IconLibraryInfo[]
 }
 
+export type ViewFilterMatchField = 'name' | 'stereotype' | 'type' | 'any'
+
 export interface ViewFilterRow {
   id: string
   kind: string
-  /** Which property the pattern matches. */
-  matchField?: 'name' | 'stereotype' | 'any'
+  /** Which property the pattern matches. Missing means name. */
+  matchField?: ViewFilterMatchField
   namePattern: string
   enabled: boolean
 }

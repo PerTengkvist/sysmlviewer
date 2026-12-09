@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SemanticElement, VisualizationEdge, VisualizationNode } from '../../api'
-import { applyViewFilters, type ViewFilterRow } from './viewFilters'
+import { applyViewFilters, typeNames, type ViewFilterRow } from './viewFilters'
 
 function el(
   partial: Partial<SemanticElement> & Pick<SemanticElement, 'id' | 'kind' | 'name'>,
@@ -357,12 +357,100 @@ describe('type field', () => {
     over: Partial<ViewFilterRow> & Pick<ViewFilterRow, 'matchField' | 'namePattern'>,
   ): ViewFilterRow => ({ id: 'r', kind: 'part', enabled: true, ...over })
 
-  it('today: any matches only name and stereotype', () => {
-    const { semantic, visualization } = fixture()
-    const out = applyViewFilters(semantic, visualization, [
-      row({ matchField: 'any', namePattern: 'Function' }),
+  const hidden = (
+    rows: ViewFilterRow[],
+    opts?: Parameters<typeof applyViewFilters>[3],
+    f = fixture(),
+  ) => {
+    const out = applyViewFilters(f.semantic, f.visualization, rows, opts)
+    return Object.keys(f.semantic).filter((id) => !out.semantic[id])
+  }
+
+  it('matches the written typeRef', () => {
+    const h = hidden([row({ matchField: 'type', namePattern: 'FunctionNode' })])
+    expect(h).toContain('F::Security::auth')
+    expect(h).toContain('F::Security::auth::p')
+    expect(h).not.toContain('F::Security')
+  })
+
+  it('matches the last segment of a qualified typeRef', () => {
+    const f = fixture()
+    f.semantic['F::Security::auth'] = {
+      ...f.semantic['F::Security::auth'],
+      typeRef: 'F::FunctionNode',
+      typeTargetId: null,
+    }
+    const h = hidden([row({ matchField: 'type', namePattern: 'FunctionNode' })], undefined, f)
+    expect(h).toContain('F::Security::auth')
+  })
+
+  it('follows the specialization chain', () => {
+    const h = hidden([row({ matchField: 'type', namePattern: 'Function' })])
+    expect(h).toContain('L::sec')
+    expect(h).toContain('F::Security')
+  })
+
+  it('resolves types outside the view through modelSemantic', () => {
+    const f = fixture()
+    const model = { ...f.semantic }
+    delete f.semantic['F::Security']
+    delete f.semantic['F::Security::auth']
+    delete f.semantic['F::Security::auth::p']
+    const rows = [row({ matchField: 'type', namePattern: 'Function' })]
+    expect(hidden(rows, undefined, f)).not.toContain('L::sec')
+    const f2 = { semantic: { ...f.semantic }, visualization: f.visualization }
+    expect(hidden(rows, { modelSemantic: model }, f2)).toContain('L::sec')
+  })
+
+  it('does not match the definition itself', () => {
+    const h = hidden([row({ matchField: 'type', namePattern: 'Function' })])
+    expect(h).not.toContain('F::Function')
+  })
+
+  it('stops at a cycle', () => {
+    const f = fixture()
+    f.semantic['F::Function'] = {
+      ...f.semantic['F::Function'],
+      typeRef: 'FunctionNode',
+      typeTargetId: 'F::FunctionNode',
+    }
+    f.semantic['F::FunctionNode'] = {
+      ...f.semantic['F::FunctionNode'],
+      typeRef: 'Function',
+      typeTargetId: 'F::Function',
+    }
+    expect(() =>
+      hidden([row({ matchField: 'type', namePattern: 'Nope' })], undefined, f),
+    ).not.toThrow()
+  })
+
+  it('glob on type', () => {
+    const h = hidden([row({ matchField: 'type', namePattern: 'Function*' })])
+    expect(h).toEqual(expect.arrayContaining(['F::Security', 'F::Charging', 'F::Security::auth']))
+  })
+
+  it('any covers name, stereotype and type', () => {
+    const h = hidden([row({ matchField: 'any', namePattern: 'Function' })])
+    expect(h).toContain('F::Function')
+    expect(h).toContain('F::Security')
+    expect(h).toContain('F::Charging')
+    // auth (FunctionNode) is not matched by itself, only hidden as a child of Security.
+    const f = fixture()
+    const keep = { ...f.semantic['F::Security'], parentId: null }
+    f.semantic['F::Security::auth'] = { ...f.semantic['F::Security::auth'], parentId: null }
+    f.semantic['F::Security'] = { ...keep, name: 'Other', typeRef: null, typeTargetId: null }
+    expect(
+      hidden([row({ matchField: 'any', namePattern: 'Function' })], undefined, f),
+    ).not.toContain('F::Security::auth')
+  })
+
+  it('typeNames lists typeRef, its last segment and the chain without duplicates', () => {
+    const f = fixture()
+    const sec = { ...f.semantic['L::sec'], typeRef: 'F::Security' }
+    expect(typeNames(sec, f.semantic)).toEqual([
+      'F::Security',
+      'Security',
+      'Function',
     ])
-    expect(out.semantic['F::Function']).toBeUndefined()
-    expect(out.semantic['F::Security']).toBeDefined()
   })
 })
