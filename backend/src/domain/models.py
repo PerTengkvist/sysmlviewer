@@ -219,6 +219,13 @@ class SemanticElement:
     # (`from a.sent to b.received`), or the part-qualified name when it does not resolve.
     source_event_id: str | None = None
     target_event_id: str | None = None
+    # Successions and transitions: the guard expression as written (whitespace normalised)
+    guard: str | None = None
+    # Successions: `else x;` from a decide
+    is_else: bool = False
+    # Transitions: what follows `accept` and `do`, as text
+    trigger: str | None = None
+    effect: str | None = None
     children: list[str] = field(default_factory=list)
     file_id: str | None = None
 
@@ -236,6 +243,14 @@ class SemanticElement:
             out["sourceEventId"] = self.source_event_id
         if self.target_event_id:
             out["targetEventId"] = self.target_event_id
+        if self.guard:
+            out["guard"] = self.guard
+        if self.is_else:
+            out["isElse"] = True
+        if self.trigger:
+            out["trigger"] = self.trigger
+        if self.effect:
+            out["effect"] = self.effect
         return out
 
     def _to_dict(self) -> dict[str, Any]:
@@ -290,6 +305,10 @@ class SemanticElement:
             short_id=data.get("shortId"),
             source_event_id=data.get("sourceEventId"),
             target_event_id=data.get("targetEventId"),
+            guard=data.get("guard"),
+            is_else=bool(data.get("isElse", False)),
+            trigger=data.get("trigger"),
+            effect=data.get("effect"),
             children=list(data.get("children") or []),
             file_id=data.get("fileId"),
         )
