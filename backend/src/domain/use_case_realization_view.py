@@ -12,8 +12,9 @@ deriving) down to one use case and lists the model elements the client needs to 
   from the node itself (`explicitNodes`, `explicitParts`, with their precision) or through a
   function that refines the use case as a whole (`functionNodes`, `functionParts`), or only
   through the use cases it includes (`includedNodes`, `includedParts`, with the included use
-  cases they come from; never also explicit). They get lanes without steps. These are the sets of the realization endpoint, which the matrix, the
-  chain and Details read.
+  cases they come from; never also explicit). They get lanes without steps. Explicit and
+  included together are what the realization endpoint gives the use case, which the matrix,
+  the chain and Details read.
 
 Nothing is derived here beyond choosing what to show; the client only reads the slice.
 Pure domain logic: no I/O.
@@ -46,6 +47,14 @@ class RealizationFlow:
         coarse = {s: keep(rs) for s, rs in real["coarseSteps"].items() if s in shown}
         step_real = {s: keep(rs) for s, rs in real["stepRealizers"].items() if s in shown}
         sliced = dict(real)
+        # Included use cases are named in lane tooltips even when the view hides them.
+        referenced = {
+            u
+            for key in ("includedNodes", "includedParts")
+            for k, us in real[key].items()
+            if k in shown
+            for u in us
+        }
         sliced.update(
             actors=[a for a in real["actors"] if a in set(actor_steps.values())],
             actorSteps=actor_steps,
@@ -64,15 +73,16 @@ class RealizationFlow:
             functionParts={p: f for p, f in real["functionParts"].items() if p in shown and f in shown},
             explicitNodes={n: x for n, x in real["explicitNodes"].items() if n in shown},
             explicitParts={p: x for p, x in real["explicitParts"].items() if p in shown},
-            includedNodes={n: keep(us) for n, us in real["includedNodes"].items() if n in shown},
-            includedParts={p: keep(us) for p, us in real["includedParts"].items() if p in shown},
+            # The lists are references to use cases, not drawn elements: only the keys are filtered.
+            includedNodes={n: us for n, us in real["includedNodes"].items() if n in shown},
+            includedParts={p: us for p, us in real["includedParts"].items() if p in shown},
             calls=[c for c in real["calls"] if c["id"] in shown],
         )
         return RealizationFlow(
             ids=keep(self.ids),
             realization=sliced,
             lane_targets={n: keep(ps) for n, ps in self.lane_targets.items() if n in shown and keep(ps)},
-            labels={i: label for i, label in self.labels.items() if i in shown},
+            labels={i: label for i, label in self.labels.items() if i in shown or i in referenced},
         )
 
 
@@ -192,7 +202,16 @@ def build_realization_flow(
     # What the use case has only through the use cases it includes is not explicit: it is
     # listed apart (`includedNodes`, `includedParts`) with the included use cases it comes from.
     calls = _calls(semantic, uc, views)
-    called = _unique([str(c["calledUseCaseId"]) for c in calls])
+    # Only real `include use case` steps: a `then perform` of a use case is a call, not an include.
+    called = _unique(
+        [
+            str(semantic[c].target_id)
+            for c in uc.children
+            if c in semantic
+            and semantic[c].kind == ArtifactKind.INCLUDE
+            and semantic[c].target_id in semantic
+        ]
+    )
     via_include = r.via_include.get(use_case_id, set())
 
     def _included(key: str, owned: dict[str, dict[str, Precision]]) -> list[str]:
@@ -282,7 +301,8 @@ def build_realization_flow(
         "calls": calls,
     }
     labelled = _unique(
-        actors + lane_nodes + functions + realizers + list(explicit_parts) + list(included_parts) + list(function_parts)
+        actors + lane_nodes + functions + realizers + list(explicit_parts) + list(included_parts)
+        + list(function_parts)
         + [p for ps in lane_targets.values() for p in ps]
         + [u for us in (*included_nodes.values(), *included_parts.values()) for u in us]
     )

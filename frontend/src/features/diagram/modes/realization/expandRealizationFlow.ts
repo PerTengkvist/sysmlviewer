@@ -59,7 +59,8 @@ export type RealizationLane = {
   groupLabel?: string
   /**
    * No step stands here: the use case reaches the lane by a `#refine` from the node itself
-   * (`explicit`) or only through the function that refines it (`function`).
+   * (`explicit`), only through the function that refines it (`function`), or only through the
+   * use cases it includes (`included`).
    */
   reach?: 'explicit' | 'function' | 'included'
   /** Labels of the included use cases the lane realizes (reach `included`). */
@@ -343,18 +344,19 @@ export function expandRealizationFlow(
       : undefined
   const middle = appearance.filter((l) => !actors.includes(l) && l !== SYSTEM_LANE && l !== UNALLOCATED_LANE)
   // What the use case reaches without a step has lanes without steps: by a `#refine` from the
-  // node itself (and the parts it allocates to), or only through the function that refines it.
+  // node itself (and the parts it allocates to), only through the function that refines it, or
+  // only through the use cases it includes.
   const reach = new Map<string, 'explicit' | 'function' | 'included'>()
   const includedOf = new Map<string, string[]>()
   if (mode !== 'blackbox') {
     const nodeSet = {
       explicit: real.explicitNodes,
-      included: real.includedNodes ?? {},
+      included: real.includedNodes,
       function: real.functionNodes,
     }
     const partSet = {
       explicit: real.explicitParts,
-      included: real.includedParts ?? {},
+      included: real.includedParts,
       function: real.functionParts,
     }
     const ids = (kind: 'explicit' | 'included' | 'function') => {

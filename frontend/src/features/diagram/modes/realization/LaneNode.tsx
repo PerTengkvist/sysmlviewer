@@ -21,7 +21,7 @@ export type LaneNodeData = {
   headerHeight: number
   /** The model element the lane stands for (an actor, node or part); none for system. */
   artifactId?: string
-  /** No step stands here: reached by an own `#refine` (explicit) or through the function. */
+  /** No step stands here: reached by an own `#refine` (explicit), through the function, or only through included use cases. */
   reach?: 'explicit' | 'function' | 'included'
   /** Names of the included use cases the lane realizes (reach `included`). */
   includedUseCases?: string[]
