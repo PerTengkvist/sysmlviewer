@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from domain.control_nodes import CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
 from domain.models import ArtifactKind, SemanticElement
 from domain.name_resolution import ImportSpec, NameResolver, is_perform_stub
 from domain.occurrence import MATERIALIZED, FeatureIndex, in_occurrence, resolve_message_end
@@ -3100,12 +3101,7 @@ class SubsetSysmlParser:
             "GridView",
             "UseCaseView",
             "Interaction",
-            "start",
-            "done",
-            "decision",
-            "condition",
-            "decide",
-        }
+        } | MARKERS | CONTROL_NODE_TYPES | DECISION_SYNONYMS
         names = {el.name for el in state.elements.values()} | known_library
         for el in state.elements.values():
             if not state.is_project and el.type_ref and self._may_live_elsewhere(
