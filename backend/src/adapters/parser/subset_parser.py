@@ -262,6 +262,9 @@ class _ParserState:
     anonymous_messages: set[str] = field(default_factory=set)
     # Flow steps and control nodes written as declarations (not just referenced).
     declared_flow_ids: set[str] = field(default_factory=set)
+    # Guarded successions the parser numbered itself (`if g then x;`, `else x;`); one that an
+    # explicit `succession succN` later claims the id of is given another number.
+    anon_guarded: set[str] = field(default_factory=set)
 
     def current_parent(self) -> str | None:
         for scope in reversed(self.scopes):
@@ -844,6 +847,7 @@ class SubsetSysmlParser:
             is_else: bool = False,
         ) -> None:
             parent = state.current_parent()
+            guard_or_else = bool(guard) or is_else
 
             def resolve_step(name: str) -> str:
                 if parent:
@@ -852,9 +856,14 @@ class SubsetSysmlParser:
                         return cand
                 return resolve_local_ref(name)
 
+            anonymous = not succ_name
             if not succ_name:
                 succ_name = state.next_anon_name("succ")
+                while guard_or_else and state.qualify(succ_name) in state.elements:
+                    succ_name = state.next_anon_name("succ")
             element_id = state.qualify(succ_name)
+            if anonymous and guard_or_else:
+                state.anon_guarded.add(element_id)
             el = SemanticElement(
                 id=element_id,
                 kind=ArtifactKind.SUCCESSION,
@@ -2134,6 +2143,10 @@ class SubsetSysmlParser:
                     take()
                 source_name = expect_ident()
                 source_quoted = was_quoted()
+                succ_guard: str | None = None
+                if peek() and peek().value == "if":
+                    take()
+                    succ_guard = read_expression({"then"}) or None
                 if not (peek() and peek().value == "then"):
                     state.warnings.append(
                         f"line {line}: succession expected 'then'"
@@ -2171,7 +2184,23 @@ class SubsetSysmlParser:
                     source_id=resolve_action(source_name),
                     target_id=resolve_action(target_name),
                     file_id=file_id,
+                    guard=succ_guard,
                 )
+                if element_id in state.anon_guarded and element_id in state.elements:
+                    # an explicit name claims the id of a numbered guarded succession
+                    old = state.elements.pop(element_id)
+                    if parent and element_id in state.elements[parent].children:
+                        state.elements[parent].children.remove(element_id)
+                    state.anon_guarded.discard(element_id)
+                    new_name = state.next_anon_name("succ")
+                    while state.qualify(new_name) in state.elements or (
+                        state.qualify(new_name) == element_id
+                    ):
+                        new_name = state.next_anon_name("succ")
+                    old.id, old.name = state.qualify(new_name), new_name
+                    state.elements[old.id] = old
+                    state.add_child(parent, old.id)
+                    state.anon_guarded.add(old.id)
                 state.add_child(parent, element_id)
                 state.elements[element_id] = el
                 continue
