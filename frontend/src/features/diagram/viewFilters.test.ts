@@ -574,6 +574,11 @@ describe('type field', () => {
       expect(h).toContain('F::FunctionNode')
     })
 
+    it('a hide row still hides an expose root', () => {
+      const h = hidden([exc('name', 'Function')], { keepIds: ['F::Function'] })
+      expect(h).toContain('F::Function')
+    })
+
     it('include on a relation kind', () => {
       const f = fixture()
       f.semantic['F::dep2'] = el({

@@ -23,6 +23,13 @@ async function setViewFilters(
   expect(res.ok(), `patch visualization failed: ${res.status()}`).toBeTruthy()
 }
 
+type PatchBody = { viewFilters?: { namePattern?: string; enabled?: boolean }[] }
+
+/** The last filter row of a visualization PATCH body. */
+function lastRow(body: PatchBody | null) {
+  return body?.viewFilters?.at(-1)
+}
+
 async function openFilterDialog(page: Page, view: string = VIEW) {
   const button = page.getByRole('button', { name: 'view-filter' })
   if (!(await button.isVisible().catch(() => false))) {
@@ -42,8 +49,15 @@ test('a typed pattern is kept and saved', async ({ page }) => {
   await dlg.getByLabel('Artefact kind').last().selectOption('useCase')
   const pattern = dlg.getByLabel('Filter pattern').last()
   await pattern.fill('')
+  const patternSaved = page.waitForResponse(
+    (r) =>
+      r.url().includes('/visualization') &&
+      r.request().method() === 'PATCH' &&
+      lastRow(r.request().postDataJSON())?.namePattern === 'Login*',
+  )
   await pattern.pressSequentially('Login*', { delay: 0 })
-  await page.waitForTimeout(1000)
+  await pattern.blur()
+  await patternSaved
   await expect(pattern).toHaveValue('Login*')
   await dlg.getByLabel('Filter status').last().check()
   await dlg.getByRole('button', { name: 'Close' }).click()
@@ -83,12 +97,18 @@ test.describe('type field', () => {
     const pattern = dlg.getByLabel('Filter pattern').last()
     await pattern.fill('Function')
     const saved = page.waitForResponse(
-      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+      (r) =>
+        r.url().includes('/visualization') &&
+        r.request().method() === 'PATCH' &&
+        lastRow(r.request().postDataJSON())?.namePattern === 'Function',
     )
     await pattern.blur()
     await saved
     const enabled = page.waitForResponse(
-      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+      (r) =>
+        r.url().includes('/visualization') &&
+        r.request().method() === 'PATCH' &&
+        lastRow(r.request().postDataJSON())?.enabled === true,
     )
     await dlg.getByLabel('Filter status').last().check()
     await enabled
@@ -116,10 +136,26 @@ test.describe('type field', () => {
         { params: { levels: 5 } },
       )
     ).json()
-    const energy = Object.values<{ id: string; kind: string; metadataKeywords?: string[] }>(
-      payload.semantic,
-    ).find((e) => e.kind === 'dependency' && e.metadataKeywords?.includes('Energy'))
-    expect(energy, 'an Energy dependency in FunctionsView').toBeTruthy()
+    type El = {
+      id: string
+      kind: string
+      parentId: string | null
+      typeTargetId?: string | null
+      sourceId?: string | null
+      targetId?: string | null
+      metadataKeywords?: string[]
+    }
+    const semantic: Record<string, El> = payload.semantic
+    const isFunction = (id?: string | null) =>
+      !!id && semantic[id]?.kind === 'part' && semantic[id].typeTargetId === 'Functions::Function'
+    const energy = Object.values(semantic).find(
+      (e) =>
+        e.kind === 'dependency' &&
+        e.metadataKeywords?.includes('Energy') &&
+        isFunction(e.sourceId) &&
+        isFunction(e.targetId),
+    )
+    expect(energy, 'an Energy dependency between two functions').toBeTruthy()
 
     await openView(page, FUNCTIONS_VIEW)
     const dlg = await openFilterDialog(page, FUNCTIONS_VIEW)
@@ -130,12 +166,18 @@ test.describe('type field', () => {
     const pattern = dlg.getByLabel('Filter pattern').last()
     await pattern.fill('Function')
     const saved = page.waitForResponse(
-      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+      (r) =>
+        r.url().includes('/visualization') &&
+        r.request().method() === 'PATCH' &&
+        lastRow(r.request().postDataJSON())?.namePattern === 'Function',
     )
     await pattern.blur()
     await saved
     const enabled = page.waitForResponse(
-      (r) => r.url().includes('/visualization') && r.request().method() === 'PATCH',
+      (r) =>
+        r.url().includes('/visualization') &&
+        r.request().method() === 'PATCH' &&
+        lastRow(r.request().postDataJSON())?.enabled === true,
     )
     await dlg.getByLabel('Filter status').last().check()
     await enabled
