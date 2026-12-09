@@ -30,14 +30,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
+from domain.control_nodes import NON_STEP_TYPES
 from domain.models import ArtifactKind, SemanticElement
 from domain.occurrence import in_occurrence
 from domain.perform import is_perform, resolve_performers
 
 Precision = Literal["step", "coarse", "explicit"]
 _RANK: dict[str, int] = {"step": 0, "coarse": 1, "explicit": 2}
-# `start`/`done` markers and decision nodes (`then if g then a else b;`) are not steps.
-_MARKERS = frozenset({"start", "done", "decide", "decision", "condition"})
+# `start`/`done` markers and control nodes (fork, join, merge, decide) are not steps.
+_MARKERS = NON_STEP_TYPES
 
 UNREALIZED_SYSTEM_STEP = "unrealized-system-step"
 UNTRACED_FUNCTION_STEP = "untraced-function-step"
