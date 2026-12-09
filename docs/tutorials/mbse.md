@@ -340,3 +340,92 @@ satisfy BrakingDistance by LogicalArchitecture::Car::brakePedal;
 ```
 
 The body has no function parts allocated to it, so no use case leads to it, and the size and crash requirements are satisfied directly. BrakingDistance is already traced through the Brake use case to the drive controller and the friction brakes, but not to the brake pedal, so only the pedal gets a satisfy. The reason is that each trace should be stated once. A satisfy that repeats what the function chain already says is a second statement of the same fact: it can drift from the chain when the model changes, and it hides which part actually realises the requirement.
+
+#### Viewing the realization
+
+The step links of section 1 are written once, and the viewer draws the result in three ways. All of them are views of the electric car, declared in `FunctionTraceability`, and each is an ordinary view: which picture you get depends on the view type and on what it exposes. None of them has a layout file, so nothing needs to be saved for them to look right.
+
+**The matrix** answers "which function parts does each use case use?". A `GridView` that exposes use cases and no requirements is the realization matrix: one row per use case, one column per function part (grouped under its function), and a filled cell where the use case is realized by the part. The toolbar has two switches. **Use cases** or **Steps** sets the rows: with Steps, every use case is followed by its system steps, and a system step nobody realizes is marked. **Function nodes** or **Logical parts** sets the columns: with Logical parts, a cell is filled where a function part allocated to that logical part realizes the use case.
+
+```mermaid
+flowchart LR
+  subgraph Rows["Rows: use cases"]
+    UC1["UC001 StartVehicle"]
+    UC6["UC006 Brake"]
+  end
+  subgraph Columns["Columns: function parts"]
+    A["authenticate"]
+    I["immobilizer"]
+    T["torqueArbitration"]
+    L["lampDrive"]
+  end
+  UC1 --- A
+  UC1 --- I
+  UC6 --- T
+  UC6 --- L
+```
+
+[`UseCaseRealizationMatrix`](../../examples/electric_car/functions/docs/FunctionTraceability.UseCaseRealizationMatrix.md) lists all 21 use cases against the 25 function parts. Drive and Park are composites: their rows show what the use cases they include are realized by.
+
+[//]: # (source: examples/electric_car/functions/functions.sysml)
+```sysml
+view UseCaseRealizationMatrix : GridView {
+  expose UseCases::Driving;
+  expose UseCases::Managing;
+}
+```
+
+**The chain** follows one use case, or one function, from end to end. An `AllocationView` whose roots are use cases, functions or packages of use cases, and which allocates nothing itself, draws four columns: the use case, the functions that realize it, their function parts, and the logical parts those are allocated to. With a function as the root, the chain runs the other way: the function, the use cases it realizes, and its function parts and logical parts.
+
+```mermaid
+flowchart LR
+  UC["use case StartVehicle"]
+  F1["function Security"] -- "«refine»" --> UC
+  F2["function DriverFeedback"] -- "«refine»" --> UC
+  F1 -. owns .-> N1["authenticate, immobilizer, powerControl"]
+  F2 -. owns .-> N2["driverInformation"]
+  N1 -- "«allocate»" --> P1["vehicleController"]
+  N2 -- "«allocate»" --> P2["instrumentCluster"]
+```
+
+Open [`StartVehicleChainView`](../../examples/electric_car/functions/docs/FunctionTraceability.StartVehicleChainView.md) for the picture above, [`BrakeChainView`](../../examples/electric_car/functions/docs/FunctionTraceability.BrakeChainView.md) for a use case that two functions share (SpeedControl slows the car, Lighting lights the brake lamps), and [`SecurityChainView`](../../examples/electric_car/functions/docs/FunctionTraceability.SecurityChainView.md) for the function side.
+
+[//]: # (source: examples/electric_car/functions/functions.sysml)
+```sysml
+view StartVehicleChainView : AllocationView {
+  expose UseCases::Driving::StartVehicle;
+}
+view SecurityChainView : AllocationView {
+  expose Functions::Security;
+}
+```
+
+**The white-box activity** shows how one use case is carried out. An `ActionFlowView` that exposes exactly one use case draws its steps on swimlanes: the actor first, then a lane for each function part that realizes a step, and a lane for system steps nobody realizes. The function steps that realize a system step stand in the lane of their function part, between the use case steps around them. Switch to **logical** for a lane per logical part, or to **black box** for just the actor and the system. A composite such as Drive shows a call step for each use case it includes, and the call opens that use case's own view.
+
+```mermaid
+flowchart LR
+  subgraph Driver
+    press["pressStart"]
+  end
+  subgraph powerControl
+    read["readStartRequest"]
+  end
+  subgraph authenticate
+    check["checkKeyInCabin"]
+  end
+  subgraph immobilizer
+    release["releaseImmobilizer"]
+  end
+  press --> read --> check --> release
+```
+
+Each of the 21 use cases has such a view, named after it: [`StartVehicleRealizationView`](../../examples/electric_car/functions/docs/FunctionTraceability.StartVehicleRealizationView.md), [`DriveRealizationView`](../../examples/electric_car/functions/docs/FunctionTraceability.DriveRealizationView.md) and so on.
+
+[//]: # (source: examples/electric_car/functions/functions.sysml)
+```sysml
+view StartVehicleRealizationView : ActionFlowView {
+  expose UseCases::Driving::StartVehicle;
+}
+```
+
+The defaults need no layout, and none of these views has a layout file. A choice is saved for a view only when the user makes it: in the activity view the lane mode (white box, logical or black box) and the order and width of the lanes, and in the matrix the rows (use cases or steps) and the columns (function nodes or logical parts). The diagram mode and the chain follow from the view type and the exposes.

@@ -65,6 +65,8 @@ def _strip(o):
 # the tree below that ignores the order of children, and one that keeps it, all as the
 # explicit-link model gave them (the fixture is generated from the phase A model, 36c493e,
 # without the FunctionTraceability dependencies, whose ids are positions in the package).
+# Phase C adds the realization views listed in PHASE_C_VIEWS; they are new elements that no
+# tree reaches, and any other new element still fails the comparison.
 
 FROZEN = json.loads(
     (Path(__file__).parent / "fixtures" / "electric_car_dependency_trees_phase_a.json").read_text(encoding="utf-8")
@@ -146,8 +148,40 @@ ACCEPTED_REORDERS = {
 }
 
 
+PHASE_C_VIEWS = frozenset({
+    "FunctionTraceability::UseCaseRealizationMatrix",
+    "FunctionTraceability::StartVehicleChainView",
+    "FunctionTraceability::BrakeChainView",
+    "FunctionTraceability::SecurityChainView",
+    "FunctionTraceability::StartVehicleRealizationView",
+    "FunctionTraceability::StopVehicleRealizationView",
+    "FunctionTraceability::ChangeGearRealizationView",
+    "FunctionTraceability::TurnLeftRealizationView",
+    "FunctionTraceability::TurnRightRealizationView",
+    "FunctionTraceability::BrakeRealizationView",
+    "FunctionTraceability::AccelerateRealizationView",
+    "FunctionTraceability::EmergencyStopRealizationView",
+    "FunctionTraceability::CleanWindshieldRealizationView",
+    "FunctionTraceability::ToggleHeadlightsRealizationView",
+    "FunctionTraceability::DriveRealizationView",
+    "FunctionTraceability::ParkRealizationView",
+    "FunctionTraceability::UnlockRealizationView",
+    "FunctionTraceability::LockRealizationView",
+    "FunctionTraceability::OpenDoorRealizationView",
+    "FunctionTraceability::CloseDoorRealizationView",
+    "FunctionTraceability::OpenWindowRealizationView",
+    "FunctionTraceability::CloseWindowRealizationView",
+    "FunctionTraceability::AdjustClimateRealizationView",
+    "FunctionTraceability::PlayMediaRealizationView",
+    "FunctionTraceability::ChargeRealizationView",
+})
+
+
 def own_ids(ids):
-    return [e for e in ids if not e.startswith("FunctionTraceability::dep")]
+    return [
+        e for e in ids
+        if not e.startswith("FunctionTraceability::dep") and e not in PHASE_C_VIEWS
+    ]
 
 
 def _digest(node, ordered=False) -> str:

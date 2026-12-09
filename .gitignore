@@ -26,6 +26,7 @@ frontend/e2e/*
 !frontend/e2e/realization_matrix.spec.ts
 !frontend/e2e/realization_chain.spec.ts
 !frontend/e2e/realization_lanes.spec.ts
+!frontend/e2e/electric_car_realization.spec.ts
 !frontend/e2e/fmea_report.spec.ts
 !frontend/e2e/save_verification.spec.ts
 !frontend/e2e/view_filter.spec.ts
