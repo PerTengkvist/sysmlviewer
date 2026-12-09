@@ -9851,8 +9851,33 @@
       "metadataKeywords": [],
       "documentation": "Small reusable library for failure-impact analysis. A failure mode is a FailureKind. The metadata keywords tell the analysis how instances of a part combine: Single (all needed, the default), Pool (instance capacities add up, with a minimum required), Redundant (k of n, k given by the required attribute) and Soft (on a dependency: degrades the dependent function instead of losing it).",
       "shortId": null,
-      "children": [],
+      "children": [
+        "FailureModel::FailureKind"
+      ],
       "fileId": "failure_model/failure_model.sysml"
+    },
+    "FailureModel::FailureKind": {
+      "id": "FailureModel::FailureKind",
+      "kind": "attribute",
+      "name": "FailureKind",
+      "parentId": "FailureModel",
+      "typeRef": null,
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [
+        "enum"
+      ],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "failure_model/failure_model.sysml",
+      "isDefinition": true
     },
     "Functions": {
       "id": "Functions",

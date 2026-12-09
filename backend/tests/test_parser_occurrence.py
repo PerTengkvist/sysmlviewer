@@ -59,11 +59,11 @@ def test_event_occurrence_with_body():
     assert r.warnings == []
 
 
-def test_plain_event_statement_is_unchanged():
+def test_plain_event_statement_warns():
     r = _parse("package P { part def X { event e; port p; } }")
     assert "P::X::e" not in r.elements
     assert "P::X::p" in r.elements
-    assert r.warnings == []
+    assert r.warnings == ["line 1: 'event' ignored in alpha subset"]
 
 
 def test_metadata_def_reply_is_silent():

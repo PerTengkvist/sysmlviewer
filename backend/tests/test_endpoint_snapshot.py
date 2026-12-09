@@ -430,6 +430,27 @@ for _view in _PHASE_C_VIEWS:
                    "file:examples/electric_car/functions/functions.sysml"):
         ACCEPTED_DIFFS.add(f"{_scope}: element id added 'FunctionTraceability::{_view}'")
 
+# Control-nodes plan, phase 1: statements the parser skips now say so. These are the only
+# new warnings (file, line, text); electric car gets none. `enum def FailureKind` is read as
+# an attribute definition, so the library gains one element and no warning.
+_UNSUPPORTED_ADDED = [
+    ("hbox.sysml", 3, "'in' ignored in alpha subset"),
+    ("hbox.sysml", 4, "'out' ignored in alpha subset"),
+    ("vehicle2.sysml", 14, "'out' ignored in alpha subset"),
+    ("vehicle2.sysml", 15, "'in' ignored in alpha subset"),
+    ("vehicle2.sysml", 18, "'in' ignored in alpha subset"),
+    ("vehicle2.sysml", 19, "'in' ignored in alpha subset"),
+    ("vehicle2.sysml", 20, "'out' ignored in alpha subset"),
+    ("vehicle2.sysml", 24, "'out' ignored in alpha subset"),
+]
+_UNSUPPORTED_LINES = {
+    f"line {line}: {text}" for _, line, text in _UNSUPPORTED_ADDED
+}
+for _name, _line, _text in _UNSUPPORTED_ADDED:
+    for _scope in (f"file:examples/diagrams/{_name}", "project:examples/diagrams"):
+        ACCEPTED_DIFFS.add(f"{_scope}: warning added {f'line {_line}: {_text}'!r}")
+ACCEPTED_DIFFS.add("project:examples/electric_car: element id added 'FailureModel::FailureKind'")
+
 _LINE_PREFIX = re.compile(r"^line \d+: ")
 
 
@@ -493,7 +514,10 @@ def test_examples_add_no_warnings(current, key):
     old = load_fixture()[key]
     new = current[key]
     accepted = {normalize([n]).pop() for _, n in _OLD_NEW_WARNINGS}
-    added = normalize(new["warnings"]) - normalize(old["warnings"]) - accepted
+    # The files gain exactly the lines in _UNSUPPORTED_ADDED (the diff test pins them by
+    # line); every other new warning must already exist, whatever its line.
+    excused = {w for w in new["warnings"] if w in _UNSUPPORTED_LINES}
+    added = normalize(set(new["warnings"]) - excused) - normalize(old["warnings"]) - accepted
     assert added == set()
 
 

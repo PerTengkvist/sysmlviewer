@@ -9,6 +9,8 @@ from domain.control_nodes import CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
 from domain.models import ArtifactKind, SemanticElement
 from domain.name_resolution import ImportSpec, NameResolver, is_perform_stub
 from domain.occurrence import MATERIALIZED, FeatureIndex, in_occurrence, resolve_message_end
+from domain.sysml_keywords import RESERVED
+from domain.sysml_keywords import classify as classify_word
 from domain.perform import ref_leaf, resolve_perform_target
 from domain.type_resolution import specialized_def_ids
 from domain.expose import MEMBER as EXPOSE_MEMBER
@@ -731,6 +733,13 @@ class SubsetSysmlParser:
                     f"'{actor_id}'; expected perform or doc"
                 )
                 skip_until_semicolon_or_brace()
+
+        def reserved_flow_name(via: str, name: str | None, line: int) -> bool:
+            """A keyword is not the name of a flow step: warn, and the caller skips the rest."""
+            if name and name in RESERVED:
+                state.warnings.append(f"line {line}: '{via} {name}' ignored in alpha subset")
+                return True
+            return False
 
         def ensure_flow_action(
             name: str,
@@ -1989,6 +1998,11 @@ class SubsetSysmlParser:
                     continue
                 take()
                 target_name = expect_ident()
+                if reserved_flow_name("then", target_name, line) or reserved_flow_name(
+                    "first", source_name, line
+                ):
+                    skip_until_semicolon_or_brace()
+                    continue
                 if peek() and peek().value == ";":
                     take()
                 if not succ_name:
@@ -2025,6 +2039,9 @@ class SubsetSysmlParser:
                 if not name:
                     skip_until_semicolon_or_brace()
                     continue
+                if reserved_flow_name("first", name, tok.line):
+                    skip_until_semicolon_or_brace()
+                    continue
                 type_ref = "start" if name.lower() == "start" else None
                 ensure_flow_action(name, type_ref=type_ref)
                 scope = current_scope()
@@ -2035,6 +2052,9 @@ class SubsetSysmlParser:
                     # handled by falling through would skip; parse inline then target
                     take()
                     target = expect_ident()
+                    if reserved_flow_name("then", target, tok.line):
+                        skip_until_semicolon_or_brace()
+                        continue
                     if target:
                         ensure_flow_action(
                             target,
@@ -2082,6 +2102,8 @@ class SubsetSysmlParser:
                         take()
                     if not guard or not yes_name:
                         continue
+                    if any(reserved_flow_name("then if", w, line) for w in (guard, yes_name, no_name)):
+                        continue
                     ensure_flow_action(guard, type_ref="decide")
                     ensure_flow_action(yes_name)
                     link_from_previous(guard)
@@ -2116,6 +2138,9 @@ class SubsetSysmlParser:
                         is_action_kw = True
                     target = expect_ident()
                 if not target:
+                    skip_until_semicolon_or_brace()
+                    continue
+                if reserved_flow_name("then", target, line):
                     skip_until_semicolon_or_brace()
                     continue
                 # optional `{ ... }` after perform — skip for now
@@ -2845,24 +2870,95 @@ class SubsetSysmlParser:
                     state.warnings.append(f"line {line}: import without path")
                 continue
 
-            # Unknown token — skip identifier statements with warning for keyword-like
+            # `metadata def X;` declares the keyword `#X`, which the parser reads without a
+            # declaration, so it adds nothing to the model. A body is not read.
+            if tok.kind == "ident" and tok.value == "metadata" and (
+                peek(1) and peek(1).value == "def"
+            ):
+                take()
+                take()
+                meta_name = expect_ident()
+                body_start = i
+                skip_until_semicolon_or_brace()
+                if any(t.value == "{" for t in tokens[body_start:i]):
+                    state.warnings.append(
+                        f"line {tok.line}: body of metadata def '{meta_name}' ignored"
+                    )
+                continue
+
+            # `enum def K { a; b; }` is an attribute definition; the literals are not elements.
+            if tok.kind == "ident" and tok.value == "enum" and (
+                peek(1) and peek(1).value == "def"
+            ):
+                take()
+                take()
+                enum_name = expect_ident()
+                if not enum_name:
+                    state.warnings.append(f"line {tok.line}: enum def without name")
+                    skip_until_semicolon_or_brace()
+                    continue
+                element_id = state.qualify(enum_name)
+                el = SemanticElement(
+                    id=element_id,
+                    kind=ArtifactKind.ATTRIBUTE,
+                    name=enum_name,
+                    parent_id=state.current_parent(),
+                    file_id=file_id,
+                    is_definition=True,
+                    metadata_keywords=["enum"],
+                )
+                state.add_child(el.parent_id, element_id)
+                state.elements[element_id] = el
+                while peek() and peek().value not in {"{", ";"}:
+                    take()  # `:> Base`
+                if peek() and peek().value == ";":
+                    take()
+                elif peek() and peek().value == "{":
+                    take()
+                    while peek() and peek().value != "}":
+                        member = peek()
+                        if member.kind == "ident" and member.value == "doc":
+                            take()
+                            read_doc(member.line, element_id)
+                        elif member.kind == "ident" and (
+                            member.value == "enum" or classify_word(member.value) == "name"
+                        ):
+                            skip_until_semicolon_or_brace()  # a literal
+                        elif member.kind == "ident":
+                            take()
+                            state.warnings.append(
+                                f"line {member.line}: '{member.value}' ignored in enum "
+                                f"def '{enum_name}'"
+                            )
+                            skip_until_semicolon_or_brace()
+                        else:
+                            take()
+                    if peek():
+                        take()  # }
+                continue
+
+            # Unknown statement: skip it, and say so unless nothing was lost.
             if tok.kind == "ident":
                 ident = tok.value
-                # Known ignored keywords
-                ignored = {
-                    "item",
-                    "private",
-                    "public",
-                    "alias",
-                    "calc",
-                    "assert",
-                    "render",
-                }
                 take()
-                if ident in ignored:
+                kind = classify_word(ident)
+                if kind == "unsupported" or kind == "supported":
                     state.warnings.append(
                         f"line {tok.line}: '{ident}' ignored in alpha subset"
                     )
+                else:
+                    state.warnings.append(
+                        f"line {tok.line}: unexpected '{ident}'; statement skipped"
+                    )
+                skip_until_semicolon_or_brace()
+                continue
+            if tok.value in {"@", ":>>", ":>"}:
+                # metadata usage `@Pool { … }` and the shorthand `:>> mass = 5;`
+                take()
+                label = tok.value
+                if tok.value == "@" and peek() and peek().kind == "ident":
+                    label = f"@{take().value}"
+                state.warnings.append(f"line {tok.line}: '{label}' ignored in alpha subset")
                 skip_until_semicolon_or_brace()
                 continue
             # Skip stray punctuation

@@ -1,7 +1,9 @@
 """SysML v2 reserved words, classed by what the subset parser does with them.
 
 The list is written from the language specification (reserved words, clause 8.2.2.1.2);
-there is no copy of the grammar in the repository to check it against.
+there is no copy of the grammar in the repository to check it against. The kernel-only
+(KerML) words such as `step`, `type` or `member` are left out on purpose: models use them
+as plain names, and the parser has no reading for them either way.
 
 `start` and `done` are not reserved words: they come from the standard library and stay
 markers in action flows.
@@ -40,15 +42,6 @@ UNSUPPORTED = frozenset(
         "library", "standard", "parallel", "derived", "readonly", "constant", "ordered",
         "nonunique", "protected", "locale", "redefines", "subsets", "specializes",
         "references", "req",
-        # kernel (KerML) words that SysML models seldom write
-        "assoc", "behavior", "bool", "chains", "class", "classifier", "composite",
-        "conjugate", "conjugates", "conjugation", "connector", "const", "datatype",
-        "differences", "disjoining", "disjoint", "expr", "feature", "featured",
-        "featuring", "function", "intersects", "inv", "inverse", "inverting",
-        "member", "metaclass", "multiplicity", "namespace", "portion", "predicate",
-        "redefinition", "referencing", "specialization", "step", "struct",
-        "subclassifier", "subset", "subsetting", "subtype", "superclassing", "type",
-        "typed", "typing", "union", "unions", "var",
     }
 )  # fmt: skip
 
