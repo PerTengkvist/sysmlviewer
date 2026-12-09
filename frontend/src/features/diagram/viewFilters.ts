@@ -1,5 +1,6 @@
 import type {
   SemanticElement,
+  ViewPayload,
   ViewFilterMatchField,
   ViewFilterRow,
   VisualizationEdge,
@@ -193,4 +194,25 @@ export function kindsInSemantic(
     kinds.add(el.kind)
   }
   return [...kinds].sort()
+}
+
+/**
+ * Apply the view's saved filter rows to its payload. `modelSemantic` lets the
+ * type chain resolve definitions that are not part of the view.
+ */
+export function filterViewPayload(
+  view: ViewPayload,
+  modelSemantic?: Record<string, SemanticElement>,
+): ViewPayload {
+  const filtered = applyViewFilters(
+    view.semantic,
+    view.visualization,
+    view.viewFilters || [],
+    { modelSemantic },
+  )
+  return {
+    ...view,
+    semantic: filtered.semantic,
+    visualization: filtered.visualization,
+  }
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { SemanticElement, VisualizationEdge, VisualizationNode } from '../../api'
-import { applyViewFilters, typeNames, type ViewFilterRow } from './viewFilters'
+import type {
+  SemanticElement,
+  ViewPayload,
+  VisualizationEdge,
+  VisualizationNode,
+} from '../../api'
+import { applyViewFilters, filterViewPayload, typeNames, type ViewFilterRow } from './viewFilters'
 
 function el(
   partial: Partial<SemanticElement> & Pick<SemanticElement, 'id' | 'kind' | 'name'>,
@@ -452,5 +457,38 @@ describe('type field', () => {
       'Security',
       'Function',
     ])
+  })
+
+  const payload = (rows: ViewFilterRow[]): ViewPayload => {
+    const f = fixture()
+    return {
+      view: { id: 'V', name: 'V' },
+      exposeRootIds: ['F::Function'],
+      diagramMode: 'structure',
+      viewFilters: rows,
+      semantic: f.semantic,
+      visualization: f.visualization,
+    } as unknown as ViewPayload
+  }
+
+  it('filterViewPayload applies viewFilters and keeps the rest of the payload', () => {
+    const rows = [row({ matchField: 'type', namePattern: 'FunctionNode' })]
+    const view = payload(rows)
+    const out = filterViewPayload(view)
+    expect(out.viewFilters).toBe(rows)
+    expect(out.diagramMode).toBe('structure')
+    expect(out.exposeRootIds).toEqual(['F::Function'])
+    expect(out.semantic['F::Security::auth']).toBeUndefined()
+    expect(out.visualization.nodes['F::Security::auth']).toBeUndefined()
+    expect(out.semantic['F::Security']).toBeDefined()
+  })
+
+  it('filterViewPayload passes modelSemantic for type chains', () => {
+    const rows = [row({ matchField: 'type', namePattern: 'Function' })]
+    const view = payload(rows)
+    const model = { ...view.semantic }
+    delete view.semantic['F::Security']
+    expect(filterViewPayload(view).semantic['L::sec']).toBeDefined()
+    expect(filterViewPayload(view, model).semantic['L::sec']).toBeUndefined()
   })
 })

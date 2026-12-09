@@ -64,7 +64,7 @@ import {
 import { applyRelationEndDrag } from './applyRelationEndDrag'
 import { selectionIdForPaneClick } from './canvasSelection'
 import { edgeStackZIndex } from './edgeEditZIndex'
-import { applyViewFilters } from './viewFilters'
+import { filterViewPayload } from './viewFilters'
 import { downloadText } from './downloadText'
 import { LayoutWizardDialog } from './LayoutWizardDialog'
 import type { LayoutArtefact } from './layoutWizard'
@@ -1054,16 +1054,7 @@ export function DiagramCanvas({
     }
 
     let built: { nodes: Node[]; edges: Edge[] }
-    const filtered = applyViewFilters(
-      view.semantic,
-      view.visualization,
-      view.viewFilters || [],
-    )
-    const filteredView: ViewPayload = {
-      ...view,
-      semantic: filtered.semantic,
-      visualization: filtered.visualization,
-    }
+    const filteredView: ViewPayload = filterViewPayload(view, modelSemantic)
     switch (view.diagramMode) {
       case 'sequence':
         built = buildSequenceGraph(filteredView, renderViewMode, {
@@ -1893,14 +1884,9 @@ export function DiagramCanvas({
       }
       if (mode === 'realizationChain' && view) {
         // The columns are fixed: Redraw forgets the saved positions and lays them out again.
-        const filtered = applyViewFilters(
-          view.semantic,
-          view.visualization,
-          view.viewFilters || [],
-        )
         const moved = redrawRealizationChain(
           {
-            view: { ...view, semantic: filtered.semantic, visualization: filtered.visualization },
+            view: filterViewPayload(view, modelSemantic),
             viewMode: renderViewMode,
             selectedConnectionColor,
             selectedConnectionLinewidthFactor,
@@ -3001,11 +2987,7 @@ export function DiagramCanvas({
   }
 
   if (mode === 'requirementTable') {
-    const filteredReq = applyViewFilters(
-      view.semantic,
-      view.visualization,
-      view.viewFilters || [],
-    )
+    const filteredReq = filterViewPayload(view, modelSemantic)
     const rows = buildRequirementRows(
       filteredReq.semantic,
       reqTableMode,
