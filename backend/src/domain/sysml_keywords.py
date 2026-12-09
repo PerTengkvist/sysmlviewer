@@ -41,7 +41,7 @@ UNSUPPORTED = frozenset(
         "while", "loop", "until", "terminate", "return", "language", "comment", "rep",
         "library", "standard", "parallel", "derived", "readonly", "constant", "ordered",
         "nonunique", "protected", "locale", "redefines", "subsets", "specializes",
-        "references", "req",
+        "references",
     }
 )  # fmt: skip
 

@@ -734,9 +734,15 @@ class SubsetSysmlParser:
                 )
                 skip_until_semicolon_or_brace()
 
-        def reserved_flow_name(via: str, name: str | None, line: int) -> bool:
+        def was_quoted() -> bool:
+            """The token just read was a quoted name (`'merge'`), which is never a keyword."""
+            return i > 0 and tokens[i - 1].kind == "string"
+
+        def reserved_flow_name(
+            via: str, name: str | None, line: int, quoted: bool = False
+        ) -> bool:
             """A keyword is not the name of a flow step: warn, and the caller skips the rest."""
-            if name and name in RESERVED:
+            if name and not quoted and name in RESERVED:
                 state.warnings.append(f"line {line}: '{via} {name}' ignored in alpha subset")
                 return True
             return False
@@ -1990,6 +1996,7 @@ class SubsetSysmlParser:
                 if peek() and peek().value == "first":
                     take()
                 source_name = expect_ident()
+                source_quoted = was_quoted()
                 if not (peek() and peek().value == "then"):
                     state.warnings.append(
                         f"line {line}: succession expected 'then'"
@@ -1998,9 +2005,9 @@ class SubsetSysmlParser:
                     continue
                 take()
                 target_name = expect_ident()
-                if reserved_flow_name("then", target_name, line) or reserved_flow_name(
-                    "first", source_name, line
-                ):
+                if reserved_flow_name(
+                    "then", target_name, line, was_quoted()
+                ) or reserved_flow_name("first", source_name, line, source_quoted):
                     skip_until_semicolon_or_brace()
                     continue
                 if peek() and peek().value == ";":
@@ -2039,7 +2046,7 @@ class SubsetSysmlParser:
                 if not name:
                     skip_until_semicolon_or_brace()
                     continue
-                if reserved_flow_name("first", name, tok.line):
+                if reserved_flow_name("first", name, tok.line, was_quoted()):
                     skip_until_semicolon_or_brace()
                     continue
                 type_ref = "start" if name.lower() == "start" else None
@@ -2052,7 +2059,7 @@ class SubsetSysmlParser:
                     # handled by falling through would skip; parse inline then target
                     take()
                     target = expect_ident()
-                    if reserved_flow_name("then", target, tok.line):
+                    if reserved_flow_name("then", target, tok.line, was_quoted()):
                         skip_until_semicolon_or_brace()
                         continue
                     if target:
@@ -2086,6 +2093,7 @@ class SubsetSysmlParser:
                 if peek() and peek().value == "if":
                     take()
                     guard = expect_ident()
+                    quoted_names = [was_quoted()]
                     if not (peek() and peek().value == "then"):
                         state.warnings.append(
                             f"line {line}: if expected 'then' after guard"
@@ -2094,15 +2102,26 @@ class SubsetSysmlParser:
                         continue
                     take()
                     yes_name = expect_ident()
+                    quoted_names.append(was_quoted())
                     no_name: str | None = None
                     if peek() and peek().value == "else":
                         take()
                         no_name = expect_ident()
+                        quoted_names.append(was_quoted())
                     if peek() and peek().value == ";":
                         take()
                     if not guard or not yes_name:
+                        state.warnings.append(
+                            f"line {line}: 'then if' without a name after 'then' ignored "
+                            "in alpha subset"
+                        )
                         continue
-                    if any(reserved_flow_name("then if", w, line) for w in (guard, yes_name, no_name)):
+                    if any(
+                        [
+                            reserved_flow_name("then if", w, line, q)
+                            for w, q in zip((guard, yes_name, no_name), quoted_names)
+                        ]
+                    ):
                         continue
                     ensure_flow_action(guard, type_ref="decide")
                     ensure_flow_action(yes_name)
@@ -2140,7 +2159,7 @@ class SubsetSysmlParser:
                 if not target:
                     skip_until_semicolon_or_brace()
                     continue
-                if reserved_flow_name("then", target, line):
+                if reserved_flow_name("then", target, line, was_quoted()):
                     skip_until_semicolon_or_brace()
                     continue
                 # optional `{ ... }` after perform — skip for now
@@ -2179,11 +2198,15 @@ class SubsetSysmlParser:
                     skip_until_semicolon_or_brace()
                     continue
                 target = ref_leaf(perform_ref)
+                scope = current_scope()
+                in_flow = not (scope and scope.kind in (ArtifactKind.PART, ArtifactKind.ACTOR))
+                if in_flow and reserved_flow_name("perform", target, tok.line, was_quoted()):
+                    skip_until_semicolon_or_brace()
+                    continue
                 if peek() and peek().value == "{":
                     skip_until_semicolon_or_brace()
                 elif peek() and peek().value == ";":
                     take()
-                scope = current_scope()
                 if scope and scope.kind in (ArtifactKind.PART, ArtifactKind.ACTOR):
                     add_perform_child(perform_ref, tok.line)
                     continue
@@ -2892,6 +2915,7 @@ class SubsetSysmlParser:
             ):
                 take()
                 take()
+                enum_short_id = read_short_id()
                 enum_name = expect_ident()
                 if not enum_name:
                     state.warnings.append(f"line {tok.line}: enum def without name")
@@ -2906,6 +2930,7 @@ class SubsetSysmlParser:
                     file_id=file_id,
                     is_definition=True,
                     metadata_keywords=["enum"],
+                    short_id=enum_short_id,
                 )
                 state.add_child(el.parent_id, element_id)
                 state.elements[element_id] = el
@@ -2947,8 +2972,15 @@ class SubsetSysmlParser:
                         f"line {tok.line}: '{ident}' ignored in alpha subset"
                     )
                 else:
+                    # After `;`, `{`, `}` or a doc comment this starts a statement; after
+                    # anything else it is what a branch left over of a statement it read.
+                    previous = tokens[i - 2] if i >= 2 else None
+                    leftover = previous is not None and not (
+                        previous.kind == "block_comment" or previous.value in {";", "{", "}"}
+                    )
                     state.warnings.append(
-                        f"line {tok.line}: unexpected '{ident}'; statement skipped"
+                        f"line {tok.line}: unexpected '{ident}'; "
+                        f"{'rest of statement' if leftover else 'statement'} skipped"
                     )
                 skip_until_semicolon_or_brace()
                 continue

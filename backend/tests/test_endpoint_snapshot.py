@@ -443,9 +443,17 @@ _UNSUPPORTED_ADDED = [
     ("vehicle2.sysml", 20, "'out' ignored in alpha subset"),
     ("vehicle2.sysml", 24, "'out' ignored in alpha subset"),
 ]
-_UNSUPPORTED_LINES = {
-    f"line {line}: {text}" for _, line, text in _UNSUPPORTED_ADDED
-}
+
+
+def _unsupported_lines(key: str) -> set[str]:
+    """The added lines a snapshot key may carry: its own file's, or all of diagrams' for the project."""
+    return {
+        f"line {line}: {text}"
+        for name, line, text in _UNSUPPORTED_ADDED
+        if key == "project:examples/diagrams" or key == f"file:examples/diagrams/{name}"
+    }
+
+
 for _name, _line, _text in _UNSUPPORTED_ADDED:
     for _scope in (f"file:examples/diagrams/{_name}", "project:examples/diagrams"):
         ACCEPTED_DIFFS.add(f"{_scope}: warning added {f'line {_line}: {_text}'!r}")
@@ -516,7 +524,7 @@ def test_examples_add_no_warnings(current, key):
     accepted = {normalize([n]).pop() for _, n in _OLD_NEW_WARNINGS}
     # The files gain exactly the lines in _UNSUPPORTED_ADDED (the diff test pins them by
     # line); every other new warning must already exist, whatever its line.
-    excused = {w for w in new["warnings"] if w in _UNSUPPORTED_LINES}
+    excused = set(new["warnings"]) & _unsupported_lines(key)
     added = normalize(set(new["warnings"]) - excused) - normalize(old["warnings"]) - accepted
     assert added == set()
 

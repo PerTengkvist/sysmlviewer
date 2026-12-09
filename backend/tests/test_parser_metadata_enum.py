@@ -59,3 +59,10 @@ def test_enum_def_without_body():
     r = _parse("package P { enum def K; part after; }")
     assert r.warnings == []
     assert "P::K" in r.elements and "P::after" in r.elements
+
+
+def test_enum_def_with_short_name():
+    r = _parse("package P { enum def <'K1'> K { a; } part after; }")
+    assert r.warnings == []
+    assert r.elements["P::K"].short_id == "K1"
+    assert "P::after" in r.elements

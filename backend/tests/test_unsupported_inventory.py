@@ -62,10 +62,23 @@ def test_inventory_tutorials():
     for path in sorted((ROOT / "docs" / "tutorials").glob("*.md")):
         for block in re.findall(r"```sysml\n(.*?)```", path.read_text(), re.S):
             found += [(path.name, line, word) for line, word in _unsupported(block)]
-    words = _by_word(found)
-    # `in`, `else` come from `perform x { in a = b; }` and `then if .. else` in the
-    # use-case tutorial (blocks the parser skips whole); `if` and `merge` from `decide`.
-    assert set(words) == {"enum", "metadata", "in", "else", "if", "merge"}
-    for word in ("in", "else", "if", "merge"):
-        assert {name for name, _ in words[word]} == {"use-cases-and-scenarios.md"}
-    assert {name for name, _ in words["enum"]} == {"fmea.md"}
+    # Lines are within the sysml block. In use-cases-and-scenarios.md the `Operate` block has
+    # `in` inside `perform x { in a = b; }` (a block the parser skips whole, so they are
+    # silent) and an `else` that the parser warns about; `chargeSequence` has `if`, `else`
+    # and `merge`, which the parser warns about.
+    assert sorted(found) == [
+        ("cheatsheet.md", 1, "metadata"),
+        ("fmea.md", 4, "enum"),
+        ("fmea.md", 5, "metadata"),
+        ("fmea.md", 6, "metadata"),
+        ("fmea.md", 7, "metadata"),
+        ("fmea.md", 8, "metadata"),
+        ("use-cases-and-scenarios.md", 1, "metadata"),
+        ("use-cases-and-scenarios.md", 5, "if"),
+        ("use-cases-and-scenarios.md", 6, "else"),
+        ("use-cases-and-scenarios.md", 7, "merge"),
+        ("use-cases-and-scenarios.md", 17, "in"),
+        ("use-cases-and-scenarios.md", 18, "in"),
+        ("use-cases-and-scenarios.md", 19, "else"),
+        ("use-cases-and-scenarios.md", 19, "in"),
+    ]

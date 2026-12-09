@@ -1,4 +1,8 @@
-"""Session guard: no test may write into the repository's examples/ folder."""
+"""Session guard: no test may write into the repository's examples/ folder.
+
+The guard is meant for worktrees. In a checkout where a dev server runs, autosaving the
+open example would change files under examples/ during the session and trip it.
+"""
 
 import hashlib
 from pathlib import Path
@@ -12,7 +16,7 @@ def _hash_examples() -> dict[str, str]:
     return {
         str(path.relative_to(EXAMPLES)): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(EXAMPLES.rglob("*"))
-        if path.is_file()
+        if path.is_file() and not path.name.startswith(".")
     }
 
 

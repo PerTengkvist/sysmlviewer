@@ -85,3 +85,47 @@ action def Loop { first start; then fork f1; then a; then done; }
     # `then fork;` `join rinsed;` `then merge again;` `then decide clean;` `if ..;` `else ..;`
     # on lines 4, 9, 10, 11, 12, 13 and `then fork f1;` on line 16
     assert {4, 9, 10, 11, 12, 13, 16} <= lines
+
+
+def test_quoted_keyword_names_are_names():
+    r = _parse("action def A { action 'merge'; first start; then 'merge'; then done; }")
+    assert r.warnings == []
+    assert _succs(r) == {("A::start", "A::merge"), ("A::merge", "A::done")}
+
+
+def test_quoted_keyword_names_in_first_and_succession():
+    r = _parse("action def A { first 'join' then 'fork'; succession s first 'fork' then done; }")
+    assert r.warnings == []
+    assert _succs(r) == {("A::join", "A::fork"), ("A::fork", "A::done")}
+
+
+def test_quoted_keyword_names_in_if_else():
+    r = _parse("action def A { first start; then if 'decide' then 'merge' else 'loop'; }")
+    assert r.warnings == []
+    assert {e.name for e in r.elements.values()} >= {"decide", "merge", "loop"}
+    assert ("A::decide", "A::merge") in _succs(r) and ("A::decide", "A::loop") in _succs(r)
+
+
+def test_quoted_keyword_names_in_perform():
+    r = _parse("action def A { first start; perform 'merge'; then perform 'end'; then done; }")
+    assert not [w for w in r.warnings if "ignored" in w]
+    assert {"A::merge", "A::end"} <= set(r.elements)
+
+
+def test_standalone_perform_keyword_warns():
+    r = _parse("action def A {\n first start;\n perform merge;\n then done;\n}")
+    assert r.warnings == ["line 3: 'perform merge' ignored in alpha subset"]
+    assert "A::merge" not in r.elements
+    assert ("A::start", "A::done") in _succs(r)
+
+
+def test_standalone_perform_in_part_is_not_a_flow_step():
+    r = _parse("package P { part def X { perform merge; } }")
+    assert not [w for w in r.warnings if "ignored" in w]
+
+
+def test_then_if_with_body_warns_at_the_if():
+    r = _parse("action def A {\n first start;\n then if g then { perform x; }\n}")
+    assert r.warnings[0] == (
+        "line 3: 'then if' without a name after 'then' ignored in alpha subset"
+    )

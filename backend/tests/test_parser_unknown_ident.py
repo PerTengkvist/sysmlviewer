@@ -26,7 +26,16 @@ def test_expression_word_in_member_position_warns():
 def test_leftover_after_partial_statement_warns():
     # `then action x : T { }` reads only the name; the rest is a leftover (phase 2 reads it)
     r = _parse("action def A { first start; then action x : T { } }")
-    assert r.warnings == ["line 1: unexpected 'T'; statement skipped"]
+    assert r.warnings == ["line 1: unexpected 'T'; rest of statement skipped"]
+
+
+def test_leftover_wording_after_partly_read_statement():
+    r = _parse("package P { part def X { attribute m : Real default 5; part y = z; } }")
+    assert [w for w in r.warnings if "unexpected" in w] == [
+        "line 1: unexpected 'default'; rest of statement skipped",
+        "line 1: unexpected 'z'; rest of statement skipped",
+    ]
+    assert "P::X::y" in r.elements
 
 
 def _unexpected(text: str) -> list[str]:
