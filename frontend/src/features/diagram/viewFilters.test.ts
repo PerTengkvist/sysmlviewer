@@ -287,3 +287,82 @@ describe('applyViewFilters', () => {
     expect(out.semantic[namedDep.id]).toBeUndefined()
   })
 })
+
+describe('type field', () => {
+  const fixture = () => {
+    const defn = { isDefinition: true }
+    const list: SemanticElement[] = [
+      el({ id: 'F::Function', kind: 'part', name: 'Function', ...defn }),
+      el({ id: 'F::FunctionNode', kind: 'part', name: 'FunctionNode', ...defn }),
+      el({
+        id: 'F::Security',
+        kind: 'part',
+        name: 'Security',
+        typeRef: 'Function',
+        typeTargetId: 'F::Function',
+        children: ['F::Security::auth'],
+      }),
+      el({
+        id: 'F::Charging',
+        kind: 'part',
+        name: 'Charging',
+        typeRef: 'Function',
+        typeTargetId: 'F::Function',
+      }),
+      el({
+        id: 'F::Security::auth',
+        kind: 'part',
+        name: 'auth',
+        typeRef: 'FunctionNode',
+        typeTargetId: 'F::FunctionNode',
+        parentId: 'F::Security',
+        children: ['F::Security::auth::p'],
+      }),
+      el({
+        id: 'F::Security::auth::p',
+        kind: 'port',
+        name: 'p',
+        parentId: 'F::Security::auth',
+      }),
+      el({
+        id: 'F::dep1',
+        kind: 'dependency',
+        name: 'dep1',
+        sourceId: 'F::Charging',
+        targetId: 'F::Security',
+        metadataKeywords: ['Energy'],
+      }),
+      el({
+        id: 'F::spec1',
+        kind: 'specialization',
+        name: 'spec1',
+        sourceId: 'F::Security',
+        targetId: 'F::Function',
+      }),
+      el({
+        id: 'L::sec',
+        kind: 'part',
+        name: 'sec',
+        typeRef: 'Security',
+        typeTargetId: 'F::Security',
+      }),
+      el({ id: 'L::vc', kind: 'part', name: 'vc' }),
+    ]
+    const semantic = Object.fromEntries(list.map((e) => [e.id, e]))
+    const nodes = Object.fromEntries(list.map((e) => [e.id, node(e.id)]))
+    return { semantic, visualization: { nodes, edges: {} } }
+  }
+
+  const row = (
+    over: Partial<ViewFilterRow> & Pick<ViewFilterRow, 'matchField' | 'namePattern'>,
+  ): ViewFilterRow => ({ id: 'r', kind: 'part', enabled: true, ...over })
+
+  it('today: any matches only name and stereotype', () => {
+    const { semantic, visualization } = fixture()
+    const out = applyViewFilters(semantic, visualization, [
+      row({ matchField: 'any', namePattern: 'Function' }),
+    ])
+    expect(out.semantic['F::Function']).toBeUndefined()
+    expect(out.semantic['F::Security']).toBeDefined()
+  })
+})
