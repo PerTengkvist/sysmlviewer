@@ -166,3 +166,14 @@ def test_wash_flow_graph():
         ("Wash::clean", "Wash::again", None, True),
         ("Wash::dry", "Wash::done", None, False),
     }
+
+
+def test_branch_may_perform_a_case():
+    r = _parse("case def C; case def D;\nuse case def U {\n first start;\n then decide q;\n"
+               "  if useC then perform C { in system = x; }\n  else perform D;\n"
+               " merge rejoin;\n first C then rejoin;\n first D then rejoin;\n then done;\n}")
+    assert [w for w in r.warnings if "ignored" in w] == []
+    c = r.elements["U::C"]
+    assert c.type_ref == "C" and c.metadata_keywords == ["perform"]
+    assert _edges(r) >= {("U::q", "U::C", "useC", False), ("U::q", "U::D", None, True),
+                         ("U::C", "U::rejoin", None, False), ("U::rejoin", "U::done", None, False)}

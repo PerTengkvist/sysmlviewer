@@ -459,6 +459,129 @@ for _name, _line, _text in _UNSUPPORTED_ADDED:
         ACCEPTED_DIFFS.add(f"{_scope}: warning added {f'line {_line}: {_text}'!r}")
 ACCEPTED_DIFFS.add("project:examples/electric_car: element id added 'FailureModel::FailureKind'")
 
+# Control-nodes plan, phase 2: examples/diagrams/control_nodes.sysml, a new example file
+# (Wash, WashCar and Washer with fork, join, merge and decide). Purely additive; it parses
+# without warnings, so no warning line is accepted for it.
+_CONTROL_NODES_ADDED = [
+    "ControlNodes",
+    "ControlNodes::Owner",
+    "ControlNodes::Wash",
+    "ControlNodes::Wash::again",
+    "ControlNodes::Wash::clean",
+    "ControlNodes::Wash::done",
+    "ControlNodes::Wash::dry",
+    "ControlNodes::Wash::fork1",
+    "ControlNodes::Wash::inspect",
+    "ControlNodes::Wash::rinsed",
+    "ControlNodes::Wash::spray",
+    "ControlNodes::Wash::start",
+    "ControlNodes::Wash::succ1",
+    "ControlNodes::Wash::succ10",
+    "ControlNodes::Wash::succ11",
+    "ControlNodes::Wash::succ2",
+    "ControlNodes::Wash::succ3",
+    "ControlNodes::Wash::succ4",
+    "ControlNodes::Wash::succ5",
+    "ControlNodes::Wash::succ6",
+    "ControlNodes::Wash::succ7",
+    "ControlNodes::Wash::succ8",
+    "ControlNodes::Wash::succ9",
+    "ControlNodes::Wash::sweep",
+    "ControlNodes::WashCar",
+    "ControlNodes::WashCar::clean",
+    "ControlNodes::WashCar::done",
+    "ControlNodes::WashCar::fork1",
+    "ControlNodes::WashCar::owner",
+    "ControlNodes::WashCar::owner::perform_startWash",
+    "ControlNodes::WashCar::retry",
+    "ControlNodes::WashCar::rinsed",
+    "ControlNodes::WashCar::spray",
+    "ControlNodes::WashCar::start",
+    "ControlNodes::WashCar::startWash",
+    "ControlNodes::WashCar::succ1",
+    "ControlNodes::WashCar::succ10",
+    "ControlNodes::WashCar::succ2",
+    "ControlNodes::WashCar::succ3",
+    "ControlNodes::WashCar::succ4",
+    "ControlNodes::WashCar::succ5",
+    "ControlNodes::WashCar::succ6",
+    "ControlNodes::WashCar::succ7",
+    "ControlNodes::WashCar::succ8",
+    "ControlNodes::WashCar::succ9",
+    "ControlNodes::WashCar::sweep",
+    "ControlNodes::WashFlowView",
+    "ControlNodes::WashRealization",
+    "ControlNodes::WashUseCaseView",
+    "ControlNodes::Washer",
+    "ControlNodes::Washer::brush",
+    "ControlNodes::Washer::brush::perform_rinseFlow_sweep",
+    "ControlNodes::Washer::nozzle",
+    "ControlNodes::Washer::nozzle::perform_rinseFlow_spray",
+    "ControlNodes::Washer::rinseFlow",
+    "ControlNodes::Washer::rinseFlow::done",
+    "ControlNodes::Washer::rinseFlow::fork1",
+    "ControlNodes::Washer::rinseFlow::joined",
+    "ControlNodes::Washer::rinseFlow::spray",
+    "ControlNodes::Washer::rinseFlow::start",
+    "ControlNodes::Washer::rinseFlow::succ1",
+    "ControlNodes::Washer::rinseFlow::succ2",
+    "ControlNodes::Washer::rinseFlow::succ3",
+    "ControlNodes::Washer::rinseFlow::succ4",
+    "ControlNodes::Washer::rinseFlow::succ5",
+    "ControlNodes::Washer::rinseFlow::succ6",
+    "ControlNodes::Washer::rinseFlow::sweep",
+    "ControlNodes::dep1",
+    "ControlNodes::dep2",
+]
+
+_CONTROL_NODES_RELATIONS = [
+    "ControlNodes::Wash::succ1",
+    "ControlNodes::Wash::succ10",
+    "ControlNodes::Wash::succ11",
+    "ControlNodes::Wash::succ2",
+    "ControlNodes::Wash::succ3",
+    "ControlNodes::Wash::succ4",
+    "ControlNodes::Wash::succ5",
+    "ControlNodes::Wash::succ6",
+    "ControlNodes::Wash::succ7",
+    "ControlNodes::Wash::succ8",
+    "ControlNodes::Wash::succ9",
+    "ControlNodes::WashCar::succ1",
+    "ControlNodes::WashCar::succ10",
+    "ControlNodes::WashCar::succ2",
+    "ControlNodes::WashCar::succ3",
+    "ControlNodes::WashCar::succ4",
+    "ControlNodes::WashCar::succ5",
+    "ControlNodes::WashCar::succ6",
+    "ControlNodes::WashCar::succ7",
+    "ControlNodes::WashCar::succ8",
+    "ControlNodes::WashCar::succ9",
+    "ControlNodes::Washer::rinseFlow::succ1",
+    "ControlNodes::Washer::rinseFlow::succ2",
+    "ControlNodes::Washer::rinseFlow::succ3",
+    "ControlNodes::Washer::rinseFlow::succ4",
+    "ControlNodes::Washer::rinseFlow::succ5",
+    "ControlNodes::Washer::rinseFlow::succ6",
+    "ControlNodes::dep1",
+    "ControlNodes::dep2",
+]
+
+_CONTROL_NODES_PERFORMS = [
+    ("ControlNodes::WashCar::owner::perform_startWash", "ControlNodes::WashCar::startWash"),
+    ("ControlNodes::Washer::brush::perform_rinseFlow_sweep", "ControlNodes::Washer::rinseFlow::sweep"),
+    ("ControlNodes::Washer::nozzle::perform_rinseFlow_spray", "ControlNodes::Washer::rinseFlow::spray"),
+]
+
+for _id in _CONTROL_NODES_ADDED:
+    ACCEPTED_DIFFS.add(f"project:examples/diagrams: element id added {_id!r}")
+for _id in _CONTROL_NODES_RELATIONS:
+    ACCEPTED_DIFFS.add(f"project:examples/diagrams: relation added {_id!r}")
+for _perform, _target in _CONTROL_NODES_PERFORMS:
+    ACCEPTED_DIFFS.add(
+        f"project:examples/diagrams: {_perform} performTargetId None -> {_target!r}"
+    )
+ACCEPTED_DIFFS.add("file:examples/diagrams/control_nodes.sysml: key added")
+
 _LINE_PREFIX = re.compile(r"^line \d+: ")
 
 

@@ -2064,9 +2064,17 @@ class SubsetSysmlParser:
                         skip_until_semicolon_or_brace()
                         continue
                     take()
-                if peek() and peek().value == "action":
+                branch_perform: str | None = None
+                if peek() and peek().value == "perform":
                     take()
-                target = expect_ident()
+                    if peek() and peek().value == "action":
+                        take()
+                    branch_perform = expect_feature_ref()
+                    target = ref_leaf(branch_perform) if branch_perform else None
+                else:
+                    if peek() and peek().value == "action":
+                        take()
+                    target = expect_ident()
                 if not target or reserved_flow_name("then", target, tok.line, was_quoted()):
                     if not target:
                         state.warnings.append(f"line {tok.line}: '{word}' without a target")
@@ -2076,7 +2084,15 @@ class SubsetSysmlParser:
                     skip_until_semicolon_or_brace()
                 elif peek() and peek().value == ";":
                     take()
-                ensure_flow_action(target, type_ref="done" if target.lower() == "done" else None)
+                if branch_perform:
+                    step_id = ensure_flow_action(
+                        target, type_ref=branch_perform, metadata_keywords=["perform"]
+                    )
+                    state.perform_lines.setdefault(step_id, tok.line)
+                else:
+                    ensure_flow_action(
+                        target, type_ref="done" if target.lower() == "done" else None
+                    )
                 add_flow_succession(
                     scope.branch_from, target, guard=guard_text, is_else=word == "else"
                 )
