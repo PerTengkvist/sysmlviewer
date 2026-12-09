@@ -8,11 +8,25 @@ import { exampleProjectFile, openProject, openView } from './helpers/diagram'
  */
 
 const VIEW = 'UseCasesExample::UseCasesStructureView'
+const FUNCTIONS_VIEW = 'Functions::FunctionsView'
 
-async function openFilterDialog(page: Page) {
+/** Replace the saved filter rows of a view through the API. */
+async function setViewFilters(
+  page: Page,
+  projectId: string,
+  viewId: string,
+  viewFilters: unknown[],
+) {
+  const res = await page.request.patch(`/api/projects/${projectId}/visualization`, {
+    data: { viewId, viewFilters },
+  })
+  expect(res.ok(), `patch visualization failed: ${res.status()}`).toBeTruthy()
+}
+
+async function openFilterDialog(page: Page, view: string = VIEW) {
   const button = page.getByRole('button', { name: 'view-filter' })
   if (!(await button.isVisible().catch(() => false))) {
-    await page.locator(`.tree-label[title="${VIEW}"]`).first().click()
+    await page.locator(`.tree-label[title="${view}"]`).first().click()
   }
   await button.click()
   const dlg = page.getByRole('dialog', { name: 'Filter out artefacts in view' })
@@ -43,4 +57,44 @@ test('a typed pattern is kept and saved', async ({ page }) => {
   await expect(
     page.locator('.react-flow__node[data-id="UseCasesExample::Login"]'),
   ).toHaveCount(0)
+})
+
+test.describe('type field', () => {
+  let projectId = ''
+
+  test.beforeEach(async ({ page }) => {
+    projectId = await openProject(page, exampleProjectFile('electric_car'))
+    await setViewFilters(page, projectId, FUNCTIONS_VIEW, [])
+  })
+
+  test.afterEach(async ({ page }) => {
+    await setViewFilters(page, projectId, FUNCTIONS_VIEW, [])
+  })
+
+  test('a type row hides the parts typed by a definition', async ({ page }) => {
+    await openView(page, FUNCTIONS_VIEW)
+    const security = page.locator('.react-flow__node[data-id="Functions::Security"]')
+    await expect(security).toHaveCount(1)
+
+    const dlg = await openFilterDialog(page, FUNCTIONS_VIEW)
+    await dlg.getByRole('button', { name: 'Add filter row' }).click()
+    await dlg.getByLabel('Artefact kind').last().selectOption('part')
+    await dlg.getByLabel('Match field').last().selectOption('type')
+    const pattern = dlg.getByLabel('Filter pattern').last()
+    await pattern.fill('Function')
+    await pattern.blur()
+    await dlg.getByLabel('Filter status').last().check()
+    await page.waitForTimeout(800)
+    await dlg.getByRole('button', { name: 'Close' }).click()
+
+    await expect(security).toHaveCount(0)
+    await expect(
+      page.locator('.react-flow__node[data-id="Functions::Function"]'),
+    ).toHaveCount(1)
+
+    await openView(page, FUNCTIONS_VIEW)
+    const again = await openFilterDialog(page, FUNCTIONS_VIEW)
+    await expect(again.getByLabel('Match field').last()).toHaveValue('type')
+    await expect(again.getByLabel('Filter pattern').last()).toHaveValue('Function')
+  })
 })
