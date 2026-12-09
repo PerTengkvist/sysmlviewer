@@ -64,10 +64,10 @@ def test_metadata_and_enum_defs_are_silent():
     parser = SubsetSysmlParser()
     single = parser.parse(LIBRARY, "lib.sysml")
     assert single.warnings == []
-    assert set(single.elements) == {"FailureModel"}
+    assert set(single.elements) == {"FailureModel", "FailureModel::FailureKind"}
     project = _project(LIBRARY)
     assert project.warnings == []
-    assert set(project.elements) == {"FailureModel"}
+    assert set(project.elements) == {"FailureModel", "FailureModel::FailureKind"}
 
 
 def test_private_import_of_metadata_library_is_silent():
@@ -76,9 +76,9 @@ def test_private_import_of_metadata_library_is_silent():
     assert result.warnings == []
 
 
-def test_analysis_case_is_skipped_silently():
+def test_analysis_case_warns():
     result = _project("package A { analysis motorLoss { subject = X; } }")
-    assert result.warnings == []
+    assert result.warnings == ["line 1: 'analysis' ignored in alpha subset"]
     assert set(result.elements) == {"A"}
 
 

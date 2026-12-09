@@ -177,11 +177,27 @@ PHASE_C_VIEWS = frozenset({
 })
 
 
+# Elements the control-nodes plan adds to the car: `enum def FailureKind` is read as an
+# attribute definition (phase 1). No tree reaches it.
+CTRL_PLAN_ADDED = frozenset({
+    "FailureModel::FailureKind",
+})
+
+
 def own_ids(ids):
     return [
         e for e in ids
-        if not e.startswith("FunctionTraceability::dep") and e not in PHASE_C_VIEWS
+        if not e.startswith("FunctionTraceability::dep")
+        and e not in PHASE_C_VIEWS
+        and e not in CTRL_PLAN_ADDED
     ]
+
+
+def test_ctrl_plan_added_is_exactly_the_new_ids(committed):
+    new = {e for e in committed if e not in FROZEN["up"]}
+    new -= PHASE_C_VIEWS
+    new = {e for e in new if not e.startswith("FunctionTraceability::dep")}
+    assert new == CTRL_PLAN_ADDED
 
 
 def _digest(node, ordered=False) -> str:

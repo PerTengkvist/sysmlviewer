@@ -17,6 +17,8 @@
       "name": "hbox.sysml",
       "path": "hbox.sysml",
       "warnings": [
+        "line 3: 'in' ignored in alpha subset",
+        "line 4: 'out' ignored in alpha subset",
         "line 47: unsupported filter expression"
       ]
     },
@@ -82,6 +84,12 @@
       "path": "vehicle2.sysml",
       "warnings": [
         "line 8: 'item' ignored in alpha subset",
+        "line 14: 'out' ignored in alpha subset",
+        "line 15: 'in' ignored in alpha subset",
+        "line 18: 'in' ignored in alpha subset",
+        "line 19: 'in' ignored in alpha subset",
+        "line 20: 'out' ignored in alpha subset",
+        "line 24: 'out' ignored in alpha subset",
         "line 59: unsupported connect syntax; expected 'to'"
       ]
     }
@@ -6034,7 +6042,13 @@
         "UseCaseRealization::dep2",
         "UseCaseRealization::dep3",
         "UseCaseRealization::dep4",
-        "UseCaseRealization::UseCaseRealizationView"
+        "UseCaseRealization::dep5",
+        "UseCaseRealization::UseCaseRealizationView",
+        "UseCaseRealization::RealizationMatrix",
+        "UseCaseRealization::StartChain",
+        "UseCaseRealization::SecurityChain",
+        "UseCaseRealization::StartRealization",
+        "UseCaseRealization::DriveRealization"
       ],
       "fileId": "use_case_realization.sysml"
     },
@@ -6602,6 +6616,7 @@
         "UseCaseRealization::F::Security::immo",
         "UseCaseRealization::F::Security::locks",
         "UseCaseRealization::F::Security::startFlow",
+        "UseCaseRealization::F::Security::requestFlow",
         "UseCaseRealization::F::Security::unlockFlow"
       ],
       "fileId": "use_case_realization.sysml",
@@ -6625,9 +6640,33 @@
       "documentation": null,
       "shortId": null,
       "children": [
+        "UseCaseRealization::F::Security::auth::perform_requestFlow_readStartRequest",
         "UseCaseRealization::F::Security::auth::perform_startFlow_checkKeyInCabin"
       ],
       "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::F::Security::auth::perform_requestFlow_readStartRequest": {
+      "id": "UseCaseRealization::F::Security::auth::perform_requestFlow_readStartRequest",
+      "kind": "action",
+      "name": "readStartRequest",
+      "parentId": "UseCaseRealization::F::Security::auth",
+      "typeRef": "requestFlow.readStartRequest",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [
+        "perform"
+      ],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml",
+      "performTargetId": "UseCaseRealization::F::Security::requestFlow::readStartRequest"
     },
     "UseCaseRealization::F::Security::auth::perform_startFlow_checkKeyInCabin": {
       "id": "UseCaseRealization::F::Security::auth::perform_startFlow_checkKeyInCabin",
@@ -6976,6 +7015,48 @@
       "children": [],
       "fileId": "use_case_realization.sysml"
     },
+    "UseCaseRealization::F::Security::requestFlow": {
+      "id": "UseCaseRealization::F::Security::requestFlow",
+      "kind": "action",
+      "name": "requestFlow",
+      "parentId": "UseCaseRealization::F::Security",
+      "typeRef": null,
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [
+        "UseCaseRealization::F::Security::requestFlow::readStartRequest"
+      ],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::F::Security::requestFlow::readStartRequest": {
+      "id": "UseCaseRealization::F::Security::requestFlow::readStartRequest",
+      "kind": "action",
+      "name": "readStartRequest",
+      "parentId": "UseCaseRealization::F::Security::requestFlow",
+      "typeRef": null,
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
     "UseCaseRealization::F::Security::unlockFlow": {
       "id": "UseCaseRealization::F::Security::unlockFlow",
       "kind": "action",
@@ -7191,8 +7272,8 @@
       "name": "dep3",
       "parentId": "UseCaseRealization",
       "typeRef": null,
-      "sourceId": "UseCaseRealization::F::Security::unlockFlow",
-      "targetId": "UseCaseRealization::UC::Unlock",
+      "sourceId": "UseCaseRealization::F::Security::requestFlow::readStartRequest",
+      "targetId": "UseCaseRealization::UC::Start::pressStart",
       "exposeRef": null,
       "exposeRefs": [],
       "viewFilters": [],
@@ -7211,6 +7292,28 @@
       "id": "UseCaseRealization::dep4",
       "kind": "dependency",
       "name": "dep4",
+      "parentId": "UseCaseRealization",
+      "typeRef": null,
+      "sourceId": "UseCaseRealization::F::Security::unlockFlow",
+      "targetId": "UseCaseRealization::UC::Unlock",
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [
+        "refine"
+      ],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::dep5": {
+      "id": "UseCaseRealization::dep5",
+      "kind": "dependency",
+      "name": "dep5",
       "parentId": "UseCaseRealization",
       "typeRef": null,
       "sourceId": "UseCaseRealization::F::Security",
@@ -7240,6 +7343,116 @@
       "exposeRef": "UseCaseRealization::UC",
       "exposeRefs": [
         "UseCaseRealization::UC"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::RealizationMatrix": {
+      "id": "UseCaseRealization::RealizationMatrix",
+      "kind": "view",
+      "name": "RealizationMatrix",
+      "parentId": "UseCaseRealization",
+      "typeRef": "GridView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCaseRealization::UC",
+      "exposeRefs": [
+        "UseCaseRealization::UC"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::StartChain": {
+      "id": "UseCaseRealization::StartChain",
+      "kind": "view",
+      "name": "StartChain",
+      "parentId": "UseCaseRealization",
+      "typeRef": "AllocationView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCaseRealization::UC::Start",
+      "exposeRefs": [
+        "UseCaseRealization::UC::Start"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::SecurityChain": {
+      "id": "UseCaseRealization::SecurityChain",
+      "kind": "view",
+      "name": "SecurityChain",
+      "parentId": "UseCaseRealization",
+      "typeRef": "AllocationView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCaseRealization::F::Security",
+      "exposeRefs": [
+        "UseCaseRealization::F::Security"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::StartRealization": {
+      "id": "UseCaseRealization::StartRealization",
+      "kind": "view",
+      "name": "StartRealization",
+      "parentId": "UseCaseRealization",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCaseRealization::UC::Start",
+      "exposeRefs": [
+        "UseCaseRealization::UC::Start"
+      ],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "use_case_realization.sysml"
+    },
+    "UseCaseRealization::DriveRealization": {
+      "id": "UseCaseRealization::DriveRealization",
+      "kind": "view",
+      "name": "DriveRealization",
+      "parentId": "UseCaseRealization",
+      "typeRef": "ActionFlowView",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": "UseCaseRealization::UC::Drive",
+      "exposeRefs": [
+        "UseCaseRealization::UC::Drive"
       ],
       "viewFilters": [],
       "defaultValue": null,
@@ -11732,6 +11945,16 @@
         "side": null,
         "offset": null
       },
+      "UseCaseRealization::F::Security::auth::perform_requestFlow_readStartRequest": {
+        "artifactId": "UseCaseRealization::F::Security::auth::perform_requestFlow_readStartRequest",
+        "x": 27880.0,
+        "y": 120.0,
+        "width": 140.0,
+        "height": 56.0,
+        "symbolRef": "default-action",
+        "side": null,
+        "offset": null
+      },
       "UseCaseRealization::F::Security::auth::perform_startFlow_checkKeyInCabin": {
         "artifactId": "UseCaseRealization::F::Security::auth::perform_startFlow_checkKeyInCabin",
         "x": 27880.0,
@@ -11845,6 +12068,26 @@
       "UseCaseRealization::F::Security::startFlow::done": {
         "artifactId": "UseCaseRealization::F::Security::startFlow::done",
         "x": 30080.0,
+        "y": 120.0,
+        "width": 140.0,
+        "height": 56.0,
+        "symbolRef": "default-action",
+        "side": null,
+        "offset": null
+      },
+      "UseCaseRealization::F::Security::requestFlow": {
+        "artifactId": "UseCaseRealization::F::Security::requestFlow",
+        "x": 30480.0,
+        "y": 120.0,
+        "width": 140.0,
+        "height": 56.0,
+        "symbolRef": "default-action",
+        "side": null,
+        "offset": null
+      },
+      "UseCaseRealization::F::Security::requestFlow::readStartRequest": {
+        "artifactId": "UseCaseRealization::F::Security::requestFlow::readStartRequest",
+        "x": 30680.0,
         "y": 120.0,
         "width": 140.0,
         "height": 56.0,
@@ -14049,6 +14292,25 @@
           }
         }
       },
+      "UseCaseRealization::dep5": {
+        "artifactId": "UseCaseRealization::dep5",
+        "routing": "direct",
+        "waypoints": [],
+        "labelOffset": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "style": {
+          "light": {
+            "lineStyle": "dashed",
+            "markerEnd": "openArrow"
+          },
+          "dark": {
+            "lineStyle": "dashed",
+            "markerEnd": "openArrow"
+          }
+        }
+      },
       "UseCasesExample::Login::include_Authenticate": {
         "artifactId": "UseCasesExample::Login::include_Authenticate",
         "routing": "direct",
@@ -14415,6 +14677,41 @@
       "rootArtifactId": "TreeExample::Vehicle",
       "parentViewId": "TreeExample::PackageTree",
       "typeRef": "TreeView"
+    },
+    {
+      "id": "UseCaseRealization::DriveRealization",
+      "name": "DriveRealization",
+      "rootArtifactId": "UseCaseRealization::UC::Drive",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
+    },
+    {
+      "id": "UseCaseRealization::RealizationMatrix",
+      "name": "RealizationMatrix",
+      "rootArtifactId": "UseCaseRealization::UC",
+      "parentViewId": null,
+      "typeRef": "GridView"
+    },
+    {
+      "id": "UseCaseRealization::SecurityChain",
+      "name": "SecurityChain",
+      "rootArtifactId": "UseCaseRealization::F::Security",
+      "parentViewId": null,
+      "typeRef": "AllocationView"
+    },
+    {
+      "id": "UseCaseRealization::StartChain",
+      "name": "StartChain",
+      "rootArtifactId": "UseCaseRealization::UC::Start",
+      "parentViewId": null,
+      "typeRef": "AllocationView"
+    },
+    {
+      "id": "UseCaseRealization::StartRealization",
+      "name": "StartRealization",
+      "rootArtifactId": "UseCaseRealization::UC::Start",
+      "parentViewId": null,
+      "typeRef": "ActionFlowView"
     },
     {
       "id": "UseCaseRealization::UseCaseRealizationView",

@@ -5,9 +5,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from domain.control_nodes import CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
 from domain.models import ArtifactKind, SemanticElement
 from domain.name_resolution import ImportSpec, NameResolver, is_perform_stub
 from domain.occurrence import MATERIALIZED, FeatureIndex, in_occurrence, resolve_message_end
+from domain.sysml_keywords import RESERVED
+from domain.sysml_keywords import classify as classify_word
 from domain.perform import ref_leaf, resolve_perform_target
 from domain.type_resolution import specialized_def_ids
 from domain.expose import MEMBER as EXPOSE_MEMBER
@@ -730,6 +733,19 @@ class SubsetSysmlParser:
                     f"'{actor_id}'; expected perform or doc"
                 )
                 skip_until_semicolon_or_brace()
+
+        def was_quoted() -> bool:
+            """The token just read was a quoted name (`'merge'`), which is never a keyword."""
+            return i > 0 and tokens[i - 1].kind == "string"
+
+        def reserved_flow_name(
+            via: str, name: str | None, line: int, quoted: bool = False
+        ) -> bool:
+            """A keyword is not the name of a flow step: warn, and the caller skips the rest."""
+            if name and not quoted and name in RESERVED:
+                state.warnings.append(f"line {line}: '{via} {name}' ignored in alpha subset")
+                return True
+            return False
 
         def ensure_flow_action(
             name: str,
@@ -1980,6 +1996,7 @@ class SubsetSysmlParser:
                 if peek() and peek().value == "first":
                     take()
                 source_name = expect_ident()
+                source_quoted = was_quoted()
                 if not (peek() and peek().value == "then"):
                     state.warnings.append(
                         f"line {line}: succession expected 'then'"
@@ -1988,6 +2005,11 @@ class SubsetSysmlParser:
                     continue
                 take()
                 target_name = expect_ident()
+                if reserved_flow_name(
+                    "then", target_name, line, was_quoted()
+                ) or reserved_flow_name("first", source_name, line, source_quoted):
+                    skip_until_semicolon_or_brace()
+                    continue
                 if peek() and peek().value == ";":
                     take()
                 if not succ_name:
@@ -2024,6 +2046,9 @@ class SubsetSysmlParser:
                 if not name:
                     skip_until_semicolon_or_brace()
                     continue
+                if reserved_flow_name("first", name, tok.line, was_quoted()):
+                    skip_until_semicolon_or_brace()
+                    continue
                 type_ref = "start" if name.lower() == "start" else None
                 ensure_flow_action(name, type_ref=type_ref)
                 scope = current_scope()
@@ -2034,6 +2059,9 @@ class SubsetSysmlParser:
                     # handled by falling through would skip; parse inline then target
                     take()
                     target = expect_ident()
+                    if reserved_flow_name("then", target, tok.line, was_quoted()):
+                        skip_until_semicolon_or_brace()
+                        continue
                     if target:
                         ensure_flow_action(
                             target,
@@ -2065,6 +2093,7 @@ class SubsetSysmlParser:
                 if peek() and peek().value == "if":
                     take()
                     guard = expect_ident()
+                    quoted_names = [was_quoted()]
                     if not (peek() and peek().value == "then"):
                         state.warnings.append(
                             f"line {line}: if expected 'then' after guard"
@@ -2073,13 +2102,26 @@ class SubsetSysmlParser:
                         continue
                     take()
                     yes_name = expect_ident()
+                    quoted_names.append(was_quoted())
                     no_name: str | None = None
                     if peek() and peek().value == "else":
                         take()
                         no_name = expect_ident()
+                        quoted_names.append(was_quoted())
                     if peek() and peek().value == ";":
                         take()
                     if not guard or not yes_name:
+                        state.warnings.append(
+                            f"line {line}: 'then if' without a name after 'then' ignored "
+                            "in alpha subset"
+                        )
+                        continue
+                    if any(
+                        [
+                            reserved_flow_name("then if", w, line, q)
+                            for w, q in zip((guard, yes_name, no_name), quoted_names)
+                        ]
+                    ):
                         continue
                     ensure_flow_action(guard, type_ref="decide")
                     ensure_flow_action(yes_name)
@@ -2115,6 +2157,9 @@ class SubsetSysmlParser:
                         is_action_kw = True
                     target = expect_ident()
                 if not target:
+                    skip_until_semicolon_or_brace()
+                    continue
+                if reserved_flow_name("then", target, line, was_quoted()):
                     skip_until_semicolon_or_brace()
                     continue
                 # optional `{ ... }` after perform — skip for now
@@ -2153,11 +2198,15 @@ class SubsetSysmlParser:
                     skip_until_semicolon_or_brace()
                     continue
                 target = ref_leaf(perform_ref)
+                scope = current_scope()
+                in_flow = not (scope and scope.kind in (ArtifactKind.PART, ArtifactKind.ACTOR))
+                if in_flow and reserved_flow_name("perform", target, tok.line, was_quoted()):
+                    skip_until_semicolon_or_brace()
+                    continue
                 if peek() and peek().value == "{":
                     skip_until_semicolon_or_brace()
                 elif peek() and peek().value == ";":
                     take()
-                scope = current_scope()
                 if scope and scope.kind in (ArtifactKind.PART, ArtifactKind.ACTOR):
                     add_perform_child(perform_ref, tok.line)
                     continue
@@ -2844,24 +2893,104 @@ class SubsetSysmlParser:
                     state.warnings.append(f"line {line}: import without path")
                 continue
 
-            # Unknown token — skip identifier statements with warning for keyword-like
+            # `metadata def X;` declares the keyword `#X`, which the parser reads without a
+            # declaration, so it adds nothing to the model. A body is not read.
+            if tok.kind == "ident" and tok.value == "metadata" and (
+                peek(1) and peek(1).value == "def"
+            ):
+                take()
+                take()
+                meta_name = expect_ident()
+                body_start = i
+                skip_until_semicolon_or_brace()
+                if any(t.value == "{" for t in tokens[body_start:i]):
+                    state.warnings.append(
+                        f"line {tok.line}: body of metadata def '{meta_name}' ignored"
+                    )
+                continue
+
+            # `enum def K { a; b; }` is an attribute definition; the literals are not elements.
+            if tok.kind == "ident" and tok.value == "enum" and (
+                peek(1) and peek(1).value == "def"
+            ):
+                take()
+                take()
+                enum_short_id = read_short_id()
+                enum_name = expect_ident()
+                if not enum_name:
+                    state.warnings.append(f"line {tok.line}: enum def without name")
+                    skip_until_semicolon_or_brace()
+                    continue
+                element_id = state.qualify(enum_name)
+                el = SemanticElement(
+                    id=element_id,
+                    kind=ArtifactKind.ATTRIBUTE,
+                    name=enum_name,
+                    parent_id=state.current_parent(),
+                    file_id=file_id,
+                    is_definition=True,
+                    metadata_keywords=["enum"],
+                    short_id=enum_short_id,
+                )
+                state.add_child(el.parent_id, element_id)
+                state.elements[element_id] = el
+                while peek() and peek().value not in {"{", ";"}:
+                    take()  # `:> Base`
+                if peek() and peek().value == ";":
+                    take()
+                elif peek() and peek().value == "{":
+                    take()
+                    while peek() and peek().value != "}":
+                        member = peek()
+                        if member.kind == "ident" and member.value == "doc":
+                            take()
+                            read_doc(member.line, element_id)
+                        elif member.kind == "ident" and (
+                            member.value == "enum" or classify_word(member.value) == "name"
+                        ):
+                            skip_until_semicolon_or_brace()  # a literal
+                        elif member.kind == "ident":
+                            take()
+                            state.warnings.append(
+                                f"line {member.line}: '{member.value}' ignored in enum "
+                                f"def '{enum_name}'"
+                            )
+                            skip_until_semicolon_or_brace()
+                        else:
+                            take()
+                    if peek():
+                        take()  # }
+                continue
+
+            # Unknown statement: skip it, and say so unless nothing was lost.
             if tok.kind == "ident":
                 ident = tok.value
-                # Known ignored keywords
-                ignored = {
-                    "item",
-                    "private",
-                    "public",
-                    "alias",
-                    "calc",
-                    "assert",
-                    "render",
-                }
                 take()
-                if ident in ignored:
+                kind = classify_word(ident)
+                if kind == "unsupported" or kind == "supported":
                     state.warnings.append(
                         f"line {tok.line}: '{ident}' ignored in alpha subset"
                     )
+                else:
+                    # After `;`, `{`, `}` or a doc comment this starts a statement; after
+                    # anything else it is what a branch left over of a statement it read.
+                    previous = tokens[i - 2] if i >= 2 else None
+                    leftover = previous is not None and not (
+                        previous.kind == "block_comment" or previous.value in {";", "{", "}"}
+                    )
+                    state.warnings.append(
+                        f"line {tok.line}: unexpected '{ident}'; "
+                        f"{'rest of statement' if leftover else 'statement'} skipped"
+                    )
+                skip_until_semicolon_or_brace()
+                continue
+            if tok.value in {"@", ":>>", ":>"}:
+                # metadata usage `@Pool { … }` and the shorthand `:>> mass = 5;`
+                take()
+                label = tok.value
+                if tok.value == "@" and peek() and peek().kind == "ident":
+                    label = f"@{take().value}"
+                state.warnings.append(f"line {tok.line}: '{label}' ignored in alpha subset")
                 skip_until_semicolon_or_brace()
                 continue
             # Skip stray punctuation
@@ -3100,12 +3229,7 @@ class SubsetSysmlParser:
             "GridView",
             "UseCaseView",
             "Interaction",
-            "start",
-            "done",
-            "decision",
-            "condition",
-            "decide",
-        }
+        } | MARKERS | CONTROL_NODE_TYPES | DECISION_SYNONYMS
         names = {el.name for el in state.elements.values()} | known_library
         for el in state.elements.values():
             if not state.is_project and el.type_ref and self._may_live_elsewhere(
