@@ -258,6 +258,8 @@ class _ParserState:
     materialized_ids: set[str] = field(default_factory=set)
     # Messages declared without a name (numbered by the parser).
     anonymous_messages: set[str] = field(default_factory=set)
+    # Flow steps and control nodes written as declarations (not just referenced).
+    declared_flow_ids: set[str] = field(default_factory=set)
 
     def current_parent(self) -> str | None:
         for scope in reversed(self.scopes):
@@ -772,6 +774,37 @@ class SubsetSysmlParser:
                     if kw not in existing.metadata_keywords:
                         existing.metadata_keywords.append(kw)
             return element_id
+
+        def in_flow_scope() -> bool:
+            scope = current_scope()
+            return bool(
+                scope
+                and scope.kind in (ArtifactKind.ACTION, ArtifactKind.USE_CASE, ArtifactKind.CASE)
+            )
+
+        def declare_control_node(kind: str, name: str | None, line: int) -> str:
+            """`fork f;` / `then merge;`: a control node, anonymous ones numbered per owner."""
+            if name is None:
+                name = state.next_anon_name(kind)
+            element_id = state.qualify(name)
+            existing = state.elements.get(element_id)
+            if existing is None:
+                ensure_flow_action(name, type_ref=kind)
+            elif element_id in state.declared_flow_ids or existing.type_ref not in (None, kind):
+                state.warnings.append(
+                    f"line {line}: '{name}' is already declared in '{state.current_parent()}'"
+                )
+                return name
+            else:  # referenced before this declaration
+                existing.type_ref = kind
+            state.declared_flow_ids.add(element_id)
+            return name
+
+        def read_control_node_name() -> str | None:
+            nxt = peek()
+            if nxt and nxt.kind in {"ident", "string"} and nxt.value != "then":
+                return expect_ident()
+            return None
 
         def add_flow_succession(
             source_name: str,
@@ -1943,6 +1976,24 @@ class SubsetSysmlParser:
                 state.elements[element_id] = el
                 continue
 
+            if (
+                tok.kind == "ident"
+                and tok.value in CONTROL_NODE_TYPES
+                and in_flow_scope()
+            ):
+                # fork f; join j; merge m; decide d; (also anonymous)
+                take()
+                name = declare_control_node(tok.value, read_control_node_name(), tok.line)
+                if peek() and peek().value == "{":
+                    skip_until_semicolon_or_brace()
+                elif peek() and peek().value == ";":
+                    take()
+                scope = current_scope()
+                if scope:
+                    scope.last_flow_step = name
+                    scope.branch_ends = None
+                continue
+
             if tok.kind == "ident" and tok.value == "action":
                 take()
                 is_def = False
@@ -1972,6 +2023,8 @@ class SubsetSysmlParser:
                 pending_abstract = False
                 state.add_child(el.parent_id, element_id)
                 state.elements[element_id] = el
+                if not is_def and in_flow_scope():
+                    state.declared_flow_ids.add(element_id)
                 if peek() and peek().value == "{":
                     take()
                     state.scopes.append(
@@ -2138,6 +2191,22 @@ class SubsetSysmlParser:
                     if scope:
                         scope.last_flow_step = None
                         scope.branch_ends = ends
+                    continue
+
+                # then fork [name]; | then join [name]; | then merge [name]; | then decide [name];
+                if (
+                    peek()
+                    and peek().kind == "ident"
+                    and peek().value in CONTROL_NODE_TYPES
+                    and in_flow_scope()
+                ):
+                    kind_word = take().value
+                    name = declare_control_node(kind_word, read_control_node_name(), line)
+                    if peek() and peek().value == "{":
+                        skip_until_semicolon_or_brace()
+                    elif peek() and peek().value == ";":
+                        take()
+                    link_from_previous(name)
                     continue
 
                 # then perform [action] ref; | then action name; | then name;
