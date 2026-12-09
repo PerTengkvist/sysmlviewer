@@ -89,10 +89,8 @@ action def Loop { first start; then fork f1; then a; then done; }
 """
     r = _parse(text)
     assert not [e.id for e in r.elements.values() if e.name in RESERVED]
-    lines = {int(w.split(":")[0].split()[1]) for w in r.warnings}
-    # the control nodes are declarations now (control-nodes plan, step 8); `if ..;` and
-    # `else ..;` on lines 12 and 13 are read in step 10
-    assert lines == {12, 13}
+    # every statement of the model is read since control-nodes steps 8-10
+    assert r.warnings == []
 
 
 def test_quoted_keyword_names_are_names():

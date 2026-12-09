@@ -808,11 +808,40 @@ class SubsetSysmlParser:
                 return expect_ident()
             return None
 
+        def read_expression(stops: set[str]) -> str:
+            """Text of an expression up to a stop word, `;` or a brace, whitespace normalised."""
+            parts: list[str] = []
+            prev = ""
+            while peek() and peek().kind != "block_comment":
+                cur = peek().value
+                if cur in stops or cur in {";", "{", "}"}:
+                    break
+                take()
+                if cur == "=" and prev in {">", "<", "=", "!"} and parts:
+                    parts[-1] += "="  # >=, <=, == and !=
+                    prev = parts[-1]
+                    continue
+                glued = (
+                    not parts
+                    or cur in {")", "]", ",", ".", "::"}
+                    or prev in {"(", "[", ".", "::", "!"}
+                    or (cur in {"(", "["} and (prev[-1:].isalnum() or prev[-1:] in {"_", ")"}))
+                )
+                parts.append(cur) if glued else parts.append(" " + cur)
+                prev = cur
+            return "".join(parts).strip()
+
+        def is_decide_name(name: str | None) -> bool:
+            el = state.elements.get(state.qualify(name)) if name else None
+            return bool(el and el.type_ref == "decide")
+
         def add_flow_succession(
             source_name: str,
             target_name: str,
             *,
             succ_name: str | None = None,
+            guard: str | None = None,
+            is_else: bool = False,
         ) -> None:
             parent = state.current_parent()
 
@@ -834,6 +863,8 @@ class SubsetSysmlParser:
                 source_id=resolve_step(source_name),
                 target_id=resolve_step(target_name),
                 file_id=file_id,
+                guard=guard or None,
+                is_else=is_else,
             )
             state.add_child(parent, element_id)
             state.elements[element_id] = el
@@ -2000,6 +2031,49 @@ class SubsetSysmlParser:
                     scope.branch_from = name if tok.value in BRANCHING_NODE_TYPES else None
                 continue
 
+            if tok.kind == "ident" and tok.value in {"if", "else"} and in_flow_scope():
+                # decide branches: `if g then x;` and `else x;`
+                take()
+                word = tok.value
+                scope = current_scope()
+                if not (scope and is_decide_name(scope.branch_from)):
+                    state.warnings.append(f"line {tok.line}: '{word}' without a preceding decide")
+                    skip_until_semicolon_or_brace()
+                    continue
+                guard_text: str | None = None
+                if word == "if":
+                    guard_text = read_expression({"then"})
+                if peek() and peek().value in {"{", "if"}:
+                    state.warnings.append(
+                        f"line {tok.line}: '{word}' with an action body is not supported"
+                    )
+                    skip_until_semicolon_or_brace()
+                    continue
+                if word == "if":
+                    if not (peek() and peek().value == "then") or not guard_text:
+                        state.warnings.append(f"line {tok.line}: if expected a guard and 'then'")
+                        skip_until_semicolon_or_brace()
+                        continue
+                    take()
+                if peek() and peek().value == "action":
+                    take()
+                target = expect_ident()
+                if not target or reserved_flow_name("then", target, tok.line, was_quoted()):
+                    if not target:
+                        state.warnings.append(f"line {tok.line}: '{word}' without a target")
+                    skip_until_semicolon_or_brace()
+                    continue
+                if peek() and peek().value == "{":
+                    skip_until_semicolon_or_brace()
+                elif peek() and peek().value == ";":
+                    take()
+                ensure_flow_action(target, type_ref="done" if target.lower() == "done" else None)
+                add_flow_succession(
+                    scope.branch_from, target, guard=guard_text, is_else=word == "else"
+                )
+                scope.last_flow_step = target
+                continue
+
             if tok.kind == "ident" and tok.value == "action":
                 take()
                 is_def = False
@@ -2119,6 +2193,14 @@ class SubsetSysmlParser:
                     scope.last_flow_step = name
                     scope.branch_ends = None
                     scope.branch_from = None
+                first_guard: str | None = None
+                if peek() and peek().value == "if":
+                    take()
+                    first_guard = read_expression({"then"}) or None
+                    if not first_guard or not (peek() and peek().value == "then"):
+                        state.warnings.append(f"line {tok.line}: if expected a guard and 'then'")
+                        skip_until_semicolon_or_brace()
+                        continue
                 if peek() and peek().value == "then":
                     # handled by falling through would skip; parse inline then target
                     take()
@@ -2131,7 +2213,7 @@ class SubsetSysmlParser:
                             target,
                             type_ref="done" if target.lower() == "done" else None,
                         )
-                        add_flow_succession(name, target)
+                        add_flow_succession(name, target, guard=first_guard)
                         if scope:
                             scope.last_flow_step = target
                 if peek() and peek().value == ";":
@@ -2179,6 +2261,11 @@ class SubsetSysmlParser:
                             f"line {line}: 'then if' without a name after 'then' ignored "
                             "in alpha subset"
                         )
+                        # a body: `{ … }` and any `else { … }` are not read
+                        skip_until_semicolon_or_brace()
+                        while peek() and peek().value == "else":
+                            take()
+                            skip_until_semicolon_or_brace()
                         continue
                     if any(
                         [
@@ -2246,9 +2333,18 @@ class SubsetSysmlParser:
                 if reserved_flow_name("then", target, line, was_quoted()):
                     skip_until_semicolon_or_brace()
                     continue
-                # optional `{ ... }` after perform — skip for now
+                # `{ … }` after perform is skipped; `then action x : T { … }` is read
+                decl_type: str | None = None
+                has_body = False
+                if not is_perform and peek() and peek().value == ":":
+                    take()
+                    decl_type = expect_qualified_name()
                 if peek() and peek().value == "{":
-                    skip_until_semicolon_or_brace()
+                    if is_perform:
+                        skip_until_semicolon_or_brace()
+                    else:
+                        has_body = True
+                        take()
                 elif peek() and peek().value == ";":
                     take()
                 type_ref = None
@@ -2267,8 +2363,15 @@ class SubsetSysmlParser:
                 )
                 if is_perform:
                     state.perform_lines.setdefault(step_id, line)
-                _ = is_action_kw
+                if decl_type and not state.elements[step_id].type_ref:
+                    state.elements[step_id].type_ref = decl_type
+                if is_action_kw:
+                    state.declared_flow_ids.add(step_id)
                 link_from_previous(target)
+                if has_body:
+                    state.scopes.append(
+                        _Scope(element_id=step_id, kind=ArtifactKind.ACTION, brace_depth=1)
+                    )
                 continue
 
             if tok.kind == "ident" and tok.value == "perform":
