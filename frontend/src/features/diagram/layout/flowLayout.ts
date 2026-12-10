@@ -320,3 +320,27 @@ export function routeFlowLoops(
     return e
   })
 }
+
+/**
+ * Direction of a laid-out flow: TD when its edges mostly run down, LR when
+ * they mostly run right, from the centres of their ends. A loop edge runs
+ * against the flow and is not counted. Null when nothing runs anywhere.
+ */
+export function savedFlowDir(
+  center: (id: string) => { x: number; y: number } | undefined,
+  edges: Pick<Edge, 'id' | 'source' | 'target'>[],
+  feedback: Set<string>,
+): FlowDirection | null {
+  let dx = 0
+  let dy = 0
+  for (const e of edges) {
+    if (feedback.has(e.id)) continue
+    const a = center(e.source)
+    const b = center(e.target)
+    if (!a || !b) continue
+    dx += Math.abs(b.x - a.x)
+    dy += Math.abs(b.y - a.y)
+  }
+  if (dx === 0 && dy === 0) return null
+  return dy > dx ? 'TD' : 'LR'
+}
