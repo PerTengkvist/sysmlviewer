@@ -12,6 +12,8 @@ type GeomEdge = {
   target: string
   sourceHandle?: string | null
   targetHandle?: string | null
+  /** Corridor of a loop in an action flow (`offset` of the smoothstep edge). */
+  pathOptions?: unknown
   data?: { relationKind?: string; label?: string; [key: string]: unknown }
 }
 
@@ -74,8 +76,13 @@ export function preserveExistingGeometry<N extends GeomNode, E extends GeomEdge>
     }
     if (!previous?.data) return edge
     const prevData = previous.data
+    // A loop keeps the corridor drawn on screen, with its handles: the built one
+    // is computed from the positions the view last saw, not the ones on screen.
+    const corridor =
+      edge.data?.feedback && previous.pathOptions ? { pathOptions: previous.pathOptions } : {}
     return {
       ...edge,
+      ...corridor,
       sourceHandle: previous.sourceHandle ?? edge.sourceHandle,
       targetHandle: previous.targetHandle ?? edge.targetHandle,
       data: {

@@ -168,6 +168,7 @@ The toolbar above the diagram depends on the diagram type. Buttons with only an 
 | Align icons | Align selected to first selected (horizontal = same Y / vertical = same X) | Aligns the selection to the element you selected first. With one direct connection selected: *Align target port to source port X / Y* | Interconnection, Structure and Use case, with two or more elements selected |
 | **Redraw: TD** | Redraw top-down | Lays out the diagram again from top to bottom (action flows return loops on the right) | Sequence, State, Action flow, Tree and Use case |
 | **Redraw: LR** | Redraw left-right | Lays it out again from left to right (action flows return loops below) | Sequence, State, Action flow, Tree and Use case |
+| **Redraw: Connections** | Recompute where each flow line leaves and enters its steps, and route loops beside the flow (does not move nodes) | Chooses the sides of every succession from where the steps stand, and saves them with the view; undoable | Action flow |
 | **Redraw: Relations** | Recompute facing anchors for include, extend, and actor associations (does not move nodes) | Draws the use case relations again | Use case |
 | **Flat** / **Hierarchical** | | Switches the requirements table between a flat list and a tree | Requirements table |
 
@@ -251,7 +252,7 @@ Ports in structure diagrams are not connection handles. They are elements of the
 
 ## Redraw and AutoLayout
 
-- **Redraw: Connections** and **Redraw: Relations** route lines again without moving any part.
+- **Redraw: Connections** and **Redraw: Relations** route lines again without moving any part. In an action flow, **Redraw: Connections** lets each line leave and enter its steps on the sides that face each other, so after you have dragged steps around the lines follow them; loops are drawn again in their corridor. The sides are saved with the view and **Undo** takes them back. **Redraw: TD** and **Redraw: LR** forget them.
 - **Redraw: TD** and **Redraw: LR** lay out sequence, state, action flow, tree and use case diagrams again, top-down or left-right. In an action flow, a loop goes back in a lane beside the flow: on the right in top-down, below in left-right.
 - **AutoLayout** places the parts and ports of an interconnection or structure diagram and then routes the connections. The dialog has a **Simple** and an **Advanced** mode:
   - **Place by**: which edges keep elements close together: **Connections**, **Bindings** and **Relations**. Choose Relations for requirement and traceability diagrams.
