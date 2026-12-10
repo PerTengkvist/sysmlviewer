@@ -226,6 +226,38 @@ direction, layers }, rules }]` per view in `views/<name>.json`
 a name-pattern scope targets the first container in the view with a matching
 name, and a `belong to` rule moves to the scope that has its layer.
 
+## Activity flows
+
+Action flow views (and the use case dialog and the use case realization
+lanes) do not use elk. `layout/flowLayout.ts` places them, so the result is
+synchronous and the same every time:
+
+- **Loop edges** are found by a depth-first walk from `start`, following the
+  successions in model order (the order of the root's `children`, i.e. the
+  text order). An edge whose target is still on the walk's stack is a loop
+  edge. Steps `start` does not reach are walked afterwards, first those
+  nothing runs into. Converging branches are not loops.
+- **Layers** are the longest path over the other edges, so every forward edge
+  runs along the flow. `start` leads the first layer and `done` is a layer of
+  its own, last.
+- **Lanes** across the flow come from the branches: YES one lane before the
+  decision, else/NO one lane after, more branches fan out. In TD the lanes are
+  columns (YES on the left), in LR rows (YES above).
+- **TD and LR** are the same layers and lanes, transposed.
+- **The return corridor:** a loop edge leaves and enters on its loop side, on
+  the right in TD (`out` / `out-right` to `in-right`), below in LR (`bottom` /
+  `out-bottom` to `in-bottom`). `pathOptions.offset` of the smoothstep edge
+  puts the corridor outside every node in the band the loop spans, and nested
+  loops step outwards. The one other branch of a looping decision goes
+  straight on. Nothing is saved for the corridor; it is computed when the view
+  is built and by Redraw, so it is stale after a node is dragged until the next
+  Redraw or reopen.
+
+A view without a layout of its own is placed this way; a view with one keeps
+every saved position. **Redraw: TD** and **Redraw: LR** place the flow again
+and save the positions. elk (AutoLayout, Layout Rules) places no action
+nodes.
+
 ## E2E layout evaluation (Playwright)
 
 ```bash
