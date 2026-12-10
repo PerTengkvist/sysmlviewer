@@ -59,7 +59,14 @@ test('a typed pattern is kept and saved', async ({ page }) => {
   await pattern.blur()
   await patternSaved
   await expect(pattern).toHaveValue('Login*')
+  const enabledSaved = page.waitForResponse(
+    (r) =>
+      r.url().includes('/visualization') &&
+      r.request().method() === 'PATCH' &&
+      lastRow(r.request().postDataJSON())?.enabled === true,
+  )
   await dlg.getByLabel('Filter status').last().check()
+  await enabledSaved
   await dlg.getByRole('button', { name: 'Close' }).click()
   await expect(
     page.locator('.react-flow__node[data-id="UseCasesExample::Login"]'),

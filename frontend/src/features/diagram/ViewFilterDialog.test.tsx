@@ -99,7 +99,6 @@ describe('ViewFilterDialog mode', () => {
     expect(html).toMatch(/show only/i)
     expect(html).toMatch(/only limits the selected artefact kind/)
     expect(html).toMatch(/not filtered by the row, but go with a hidden owner or end/)
-    expect(html).toMatch(/ancestors/i)
-    expect(html).toMatch(/a root of the row&#x27;s kind must match/)
+    expect(html).toMatch(/must match or contain a match/)
   })
 })

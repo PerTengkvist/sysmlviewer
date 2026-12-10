@@ -576,20 +576,15 @@ describe('type field', () => {
       return f
     }
 
-    it('include keeps an expose root of another kind', () => {
-      const h = hidden([inc('type', 'Function')], { keepIds: ['F'] }, withRoots())
+    it('include keeps a package root', () => {
+      const h = hidden([inc('type', 'Function')], undefined, withRoots())
       expect(h).not.toContain('F')
-    })
-
-    it('include keeps an exposed part root only when it matches', () => {
-      const h = hidden([inc('type', 'Function')], { keepIds: ['F::Function'] })
-      expect(h).toContain('F::Function')
     })
 
     it('include hides exposed roots of its kind that do not match', () => {
       const h = hidden(
         [inc('name', 'Range', { kind: 'requirement' })],
-        { keepIds: ['F', 'F::req1', 'F::req2'] },
+        undefined,
         withRoots(),
       )
       expect(h).toContain('F::req2')
@@ -597,8 +592,8 @@ describe('type field', () => {
       expect(h).not.toContain('F')
     })
 
-    it('a hide row still hides an expose root', () => {
-      const h = hidden([exc('name', 'Function')], { keepIds: ['F::Function'] })
+    it('a hide row hides a root-level element', () => {
+      const h = hidden([exc('name', 'Function')])
       expect(h).toContain('F::Function')
     })
 
@@ -620,10 +615,9 @@ describe('type field', () => {
       expect(h).toEqual(['F::dep2'])
     })
 
-    it('filterViewPayload keeps expose roots of other kinds under include', () => {
+    it('filterViewPayload keeps a package root under include', () => {
       const view = payload([inc('type', 'Function')])
       view.semantic['F'] = el({ id: 'F', kind: 'package', name: 'F' })
-      view.exposeRootIds = ['F']
       const out = filterViewPayload(view)
       expect(out.semantic['F']).toBeDefined()
       expect(out.semantic['F::Function']).toBeUndefined()

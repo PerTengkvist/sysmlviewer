@@ -91,8 +91,8 @@ export function ViewFilterDialog({
             from this view. Mode <em>show only</em> keeps matching artefacts and
             hides the others, but only limits the selected artefact kind: other
             kinds are not filtered by the row, but go with a hidden owner or
-            end. Ancestors of a match stay, and so do the view&apos;s root
-            elements of other kinds, but a root of the row&apos;s kind must match.
+            end. An element of the row&apos;s kind must match or contain a
+            match.
             Hide wins over show only. Pattern <code>*</code> is a wildcard and must match the whole
             value. Field chooses what the pattern is compared with: name,
             stereotype, type, or any of them. Type compares with what an

@@ -104,8 +104,6 @@ export function applyViewFilters(
   filters: ViewFilterRow[],
   opts?: {
     modelSemantic?: Record<string, SemanticElement>
-    /** Expose roots; a "show only" row keeps those that are not of its kind. */
-    keepIds?: Iterable<string>
   },
 ): {
   semantic: Record<string, SemanticElement>
@@ -143,15 +141,10 @@ export function applyViewFilters(
   }
 
   // Include rows hide elements of their kind that match none of them, except
-  // the matches, their ancestors and the kept ids.
+  // the matches and their ancestors. Elements of other kinds (containers such
+  // as an exposed package) are never touched by an include row.
   if (includeRows.length) {
-    // An expose root is protected only when it is not of an included kind:
-    // containers stay, but a root the row targets must match like any other.
     const spared = new Set<string>()
-    for (const id of opts?.keepIds ?? []) {
-      const root = semantic[id]
-      if (!root || !includeKinds.has(root.kind)) spared.add(id)
-    }
     for (const el of Object.values(semantic)) {
       if (!includeKinds.has(el.kind)) continue
       if (!includeRows.some((f) => f.kind === el.kind && matchesRow(el, f))) continue
@@ -251,7 +244,7 @@ export function filterViewPayload(
     view.semantic,
     view.visualization,
     view.viewFilters || [],
-    { modelSemantic, keepIds: view.exposeRootIds },
+    { modelSemantic },
   )
   return {
     ...view,
