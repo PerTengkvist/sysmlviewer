@@ -12,6 +12,7 @@ from domain.occurrence import MATERIALIZED, in_occurrence
 from domain.perform import is_perform
 
 
+_ANON_SUCC = re.compile(r"^succ\d+$")
 _IMPORT_LINE_RE = re.compile(
     r"^\s*(?:(?:private|public)\s+)?import\s+.+?;\s*$", re.MULTILINE
 )
@@ -348,7 +349,7 @@ def _emit_element(
         tgt = semantic.get(el.target_id) if el.target_id else None
         src_n = src.name if src else (el.source_id or "?").split("::")[-1]
         tgt_n = tgt.name if tgt else (el.target_id or "?").split("::")[-1]
-        guard_bit = f" if {el.guard}" if el.guard else ""
+        guard_bit = f" if {el.guard}" if el.guard else (" else" if el.is_else else "")
         lines.append(f"{pad}succession {el.name} first {src_n}{guard_bit} then {tgt_n};")
         return
 
@@ -487,6 +488,9 @@ def _emit_children(
             and src.type_ref == "decide"
             and src.parent_id == el.id
             and (child.guard or child.is_else)
+            # a name the parser would number itself, and a decide that is a plain statement
+            and _ANON_SUCC.match(child.name)
+            and not _structural_children(semantic, src)
         ):
             branches.setdefault(src.id, []).append(child)
     grouped = {b.id for group in branches.values() for b in group}
