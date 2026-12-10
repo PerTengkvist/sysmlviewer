@@ -18,6 +18,24 @@ def test_example_parses_clean():
         [sys.executable, str(ROOT / "scripts" / "check_sysml.py"), str(DIAGRAMS)],
         capture_output=True, text=True, env={"PYTHONPATH": str(ROOT / "backend" / "src")},
     ).stdout
+    # exactly the warnings of invariant 1 (plan) and the older ones; none for control_nodes.sysml
+    warnings = [ln for ln in out.splitlines() if ln.startswith("WARNING ") and ": " in ln[8:]
+                and ln.split(":")[0].endswith(".sysml")]
+    assert warnings == [
+        "WARNING hbox.sysml: line 3: 'in' ignored in alpha subset",
+        "WARNING hbox.sysml: line 4: 'out' ignored in alpha subset",
+        "WARNING hbox.sysml: line 47: unsupported filter expression",
+        "WARNING vehicle.sysml: line 17: connection target not found: engine.powerIn "
+        "(in 'Example::Vehicle::conn1')",
+        "WARNING vehicle2.sysml: line 8: 'item' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 14: 'out' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 15: 'in' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 18: 'in' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 19: 'in' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 20: 'out' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 24: 'out' ignored in alpha subset",
+        "WARNING vehicle2.sysml: line 59: unsupported connect syntax; expected 'to'",
+    ]
     assert "control_nodes" not in out
     # the two findings of use_case_realization.sysml are all the realization check reports
     assert "realization: 2 use cases in scope, 2 findings" in out

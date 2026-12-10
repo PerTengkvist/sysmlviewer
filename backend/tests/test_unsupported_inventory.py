@@ -84,8 +84,8 @@ def test_inventory_tutorials():
         ("use-cases-and-scenarios.md", 9, "merge"),
         ("use-cases-and-scenarios.md", 29, "in"),
         ("use-cases-and-scenarios.md", 31, "if"),
-        ("use-cases-and-scenarios.md", 31, "in"),
         ("use-cases-and-scenarios.md", 32, "else"),
-        ("use-cases-and-scenarios.md", 32, "in"),
+        ("use-cases-and-scenarios.md", 33, "in"),
+        ("use-cases-and-scenarios.md", 34, "in"),
         ("use-cases-and-scenarios.md", 35, "merge"),
     ]
