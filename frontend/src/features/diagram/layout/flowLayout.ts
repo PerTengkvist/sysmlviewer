@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react'
-import { branchKind, dependencyLayers } from './dependencyLayout'
+import { branchKind, dependencyLayers, isDecisionNode, nodeSize } from './dependencyLayout'
 
 /**
  * Top-down layout of an activity flow: the dependency layers of Redraw TD
@@ -113,10 +113,6 @@ export type FlowLayoutParams = {
   order?: Map<string, number>
 }
 
-function size(n: Node): { width: number; height: number } {
-  return { width: Number(n.style?.width) || 0, height: Number(n.style?.height) || 0 }
-}
-
 /**
  * Positions (top-left) of the flow's nodes; each node is centred on its
  * lane and its layer. Layers are the dependency layers without the loop
@@ -165,6 +161,11 @@ export function layoutFlow(
     else incoming.set(e.target, [e])
   }
 
+  // The ends of a loop leave and enter on the loop side, so nothing may lie
+  // between them and the corridor: they go outermost in their layer.
+  const loopEnds = new Set<string>()
+  for (const e of inFlow) if (feedback.has(e.id)) loopEnds.add(e.source).add(e.target)
+
   const lane = new Map<string, number>()
   const order = new Map(ids.map((id, i) => [id, i]))
   for (const layer of layers) {
@@ -185,11 +186,12 @@ export function layoutFlow(
     const shift =
       wanted.reduce((s, w) => s + w.value, 0) / wanted.length -
       placed.reduce((s, v) => s + v, 0) / placed.length
-    wanted.forEach((w, i) => lane.set(w.id, placed[i] + shift))
+    const arranged = [...wanted.filter((w) => !loopEnds.has(w.id)), ...wanted.filter((w) => loopEnds.has(w.id))]
+    arranged.forEach((w, i) => lane.set(w.id, placed[i] + shift))
   }
 
   const td = opts.dir === 'TD'
-  const sizes = new Map(nodes.map((n) => [n.id, size(n)]))
+  const sizes = new Map(nodes.map((n) => [n.id, nodeSize(n)]))
   // Along the flow a node's extent is its height in TD and its width in LR.
   const along = (id: string) => (td ? sizes.get(id)!.height : sizes.get(id)!.width)
   const across = (id: string) => (td ? sizes.get(id)!.width : sizes.get(id)!.height)
@@ -230,13 +232,8 @@ export const LOOP_GAP = 24
 export const LOOP_STEP = 16
 
 function box(n: Node): { x: number; y: number; w: number; h: number } {
-  const w = Number(n.style?.width) || n.width || n.measured?.width || 0
-  const h = Number(n.style?.height) || n.height || n.measured?.height || 0
-  return { x: n.position.x, y: n.position.y, w, h }
-}
-
-function isDecisionNode(n: Node | undefined): boolean {
-  return !!(n?.data as { isDecision?: boolean } | undefined)?.isDecision
+  const { width, height } = nodeSize(n)
+  return { x: n.position.x, y: n.position.y, w: width, h: height }
 }
 
 /**
@@ -275,8 +272,25 @@ export function routeFlowLoops(
       const to = td ? b.y + b.h : b.x + b.w
       if (to > l.lo && from < l.hi) reach = Math.max(reach, td ? b.x + b.w : b.y + b.h)
     }
-    const inner = loops.filter((o) => o !== l && o.lo >= l.lo && o.hi <= l.hi && (o.lo > l.lo || o.hi < l.hi)).length
-    const corridor = reach + LOOP_GAP + inner * LOOP_STEP
+    loopOut.set(l.e.id, reach)
+  }
+  // Tracks: loops whose bands overlap never share one, and a loop lies outside
+  // every loop nested in it. Smaller bands first.
+  const track = new Map<string, number>()
+  const overlap = (a: (typeof loops)[number], b: (typeof loops)[number]) => a.lo < b.hi && b.lo < a.hi
+  const nestedIn = (o: (typeof loops)[number], l: (typeof loops)[number]) =>
+    o.lo >= l.lo && o.hi <= l.hi && (o.lo > l.lo || o.hi < l.hi)
+  const bySize = [...loops].sort((a, b) => a.hi - a.lo - (b.hi - b.lo) || a.lo - b.lo)
+  for (const l of bySize) {
+    const used = new Set(
+      bySize.filter((o) => o !== l && track.has(o.e.id) && overlap(o, l)).map((o) => track.get(o.e.id)!),
+    )
+    let t = Math.max(-1, ...bySize.filter((o) => track.has(o.e.id) && nestedIn(o, l)).map((o) => track.get(o.e.id)!)) + 1
+    while (used.has(t)) t++
+    track.set(l.e.id, t)
+  }
+  for (const l of loops) {
+    const corridor = loopOut.get(l.e.id)! + LOOP_GAP + track.get(l.e.id)! * LOOP_STEP
     loopOut.set(l.e.id, Math.max(LOOP_GAP, corridor - l.edgeOut))
   }
 

@@ -18,7 +18,7 @@ function readDim(value: unknown, fallback: number): number {
   return fallback
 }
 
-function nodeSize(n: Node): Size {
+export function nodeSize(n: Node): Size {
   return {
     width: readDim(n.style?.width ?? n.width ?? n.measured?.width, FALLBACK_W),
     height: readDim(n.style?.height ?? n.height ?? n.measured?.height, FALLBACK_H),
@@ -168,7 +168,7 @@ export function layoutByDependency(
   return { positions }
 }
 
-function isDecisionNode(n: Node | undefined): boolean {
+export function isDecisionNode(n: Node | undefined): boolean {
   const d = n?.data as { isDecision?: boolean } | undefined
   return !!d?.isDecision
 }

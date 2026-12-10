@@ -174,6 +174,43 @@ describe('layoutFlow', () => {
     }
   })
 
+  for (const dir of ['TD', 'LR'] as const) {
+    it(`${dir}: the ends of a loop are the outermost on the loop side of their layer`, () => {
+      // wait shares a layer with the loop source (more) and the loop head (test), see the e2e model.
+      const nodes = [
+        node('start', 'start'), node('load'), node('test'), node('ok', 'decision'), node('ready'),
+        node('report'), node('wait'), node('retry', 'decision'), node('giveUp'),
+        node('more', 'decision'), node('done', 'done'),
+      ]
+      const edges = [
+        e('start', 'load'), e('load', 'test'), e('test', 'ok'), yes('ok', 'ready'), no('ok', 'report'),
+        e('report', 'wait'), e('wait', 'retry'), yes('retry', 'load'), no('retry', 'giveUp'),
+        e('ready', 'more'), yes('more', 'test'), no('more', 'done'), e('giveUp', 'done'),
+      ]
+      const pos = layoutFlow(nodes, edges, 'start', { ...OPTS, dir })
+      const feedback = feedbackEdgeIds(edges, 'start')
+      expect(feedback.size).toBe(2)
+      const by = new Map(nodes.map((n) => [n.id, n]))
+      const along = (id: string) => {
+        const c = centre(by.get(id)!, pos[id])
+        return dir === 'TD' ? c.y : c.x
+      }
+      const across = (id: string) => {
+        const c = centre(by.get(id)!, pos[id])
+        return dir === 'TD' ? c.x : c.y
+      }
+      const ends = new Set<string>()
+      for (const edge of edges) if (feedback.has(edge.id)) [edge.source, edge.target].forEach((i) => ends.add(i))
+      for (const end of ends) {
+        for (const other of nodes) {
+          if (other.id === end || ends.has(other.id)) continue
+          if (Math.abs(along(other.id) - along(end)) > 1) continue
+          expect(across(other.id), `${other.id} beside ${end}`).toBeLessThan(across(end))
+        }
+      }
+    })
+  }
+
   it('layoutFlowTopDown is layoutFlow in TD', () => {
     const a = layoutFlowTopDown(CHARGE_NODES, CHARGE_EDGES, 'start', { centerX: 300, top: 40, rowGap: 40, laneGap: 60 })
     const b = layoutFlow(CHARGE_NODES, CHARGE_EDGES, 'start', { ...OPTS, dir: 'TD' })
@@ -280,5 +317,27 @@ describe('routeFlowLoops', () => {
   it('returns edges that are not loops unchanged', () => {
     const routed = routeFlowLoops(tdNodes, tdEdges, new Set(['g>a']), 'TD')
     expect(routed.filter((x) => x.id !== 'g>a')).toEqual(tdEdges.filter((x) => x.id !== 'g>a'))
+  })
+
+  it('crossing loops get corridors of their own', () => {
+    const nodes = ['a', 'b', 'c', 'd'].map((id, i) => at(node(id), 0, i * 100))
+    const edges = [
+      withHandles(e('a', 'b'), 'bottom', 'top'),
+      withHandles(e('b', 'c'), 'bottom', 'top'),
+      withHandles(e('c', 'd'), 'bottom', 'top'),
+      withHandles(e('c', 'a', 'c>a'), 'bottom', 'top'),
+      withHandles(e('d', 'b', 'd>b'), 'bottom', 'top'),
+    ]
+    const routed = routeFlowLoops(nodes, edges, new Set(['c>a', 'd>b']), 'TD')
+    const first = offsetOf(routed.find((x) => x.id === 'c>a')!)
+    const second = offsetOf(routed.find((x) => x.id === 'd>b')!)
+    expect(Math.abs(first - second)).toBeGreaterThanOrEqual(LOOP_STEP)
+    const lr = routeFlowLoops(
+      nodes.map((n, i) => at(n, i * 200, 0)),
+      edges.map((x) => withHandles(x, 'out', 'in')),
+      new Set(['c>a', 'd>b']),
+      'LR',
+    )
+    expect(Math.abs(offsetOf(lr.find((x) => x.id === 'c>a')!) - offsetOf(lr.find((x) => x.id === 'd>b')!))).toBeGreaterThanOrEqual(LOOP_STEP)
   })
 })
