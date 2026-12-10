@@ -568,10 +568,33 @@ describe('type field', () => {
       expect(hidden([inc('type', 'Function', { enabled: false })])).toEqual([])
     })
 
-    it('include never hides keepIds', () => {
+    const withRoots = () => {
+      const f = fixture()
+      f.semantic['F'] = el({ id: 'F', kind: 'package', name: 'F' })
+      f.semantic['F::req1'] = el({ id: 'F::req1', kind: 'requirement', name: 'Range' })
+      f.semantic['F::req2'] = el({ id: 'F::req2', kind: 'requirement', name: 'Other' })
+      return f
+    }
+
+    it('include keeps an expose root of another kind', () => {
+      const h = hidden([inc('type', 'Function')], { keepIds: ['F'] }, withRoots())
+      expect(h).not.toContain('F')
+    })
+
+    it('include keeps an exposed part root only when it matches', () => {
       const h = hidden([inc('type', 'Function')], { keepIds: ['F::Function'] })
-      expect(h).not.toContain('F::Function')
-      expect(h).toContain('F::FunctionNode')
+      expect(h).toContain('F::Function')
+    })
+
+    it('include hides exposed roots of its kind that do not match', () => {
+      const h = hidden(
+        [inc('name', 'Range', { kind: 'requirement' })],
+        { keepIds: ['F', 'F::req1', 'F::req2'] },
+        withRoots(),
+      )
+      expect(h).toContain('F::req2')
+      expect(h).not.toContain('F::req1')
+      expect(h).not.toContain('F')
     })
 
     it('a hide row still hides an expose root', () => {
@@ -597,10 +620,13 @@ describe('type field', () => {
       expect(h).toEqual(['F::dep2'])
     })
 
-    it('filterViewPayload keeps the expose roots under include', () => {
-      const out = filterViewPayload(payload([inc('type', 'Function')]))
-      expect(out.semantic['F::Function']).toBeDefined()
-      expect(out.semantic['F::FunctionNode']).toBeUndefined()
+    it('filterViewPayload keeps expose roots of other kinds under include', () => {
+      const view = payload([inc('type', 'Function')])
+      view.semantic['F'] = el({ id: 'F', kind: 'package', name: 'F' })
+      view.exposeRootIds = ['F']
+      const out = filterViewPayload(view)
+      expect(out.semantic['F']).toBeDefined()
+      expect(out.semantic['F::Function']).toBeUndefined()
       expect(out.semantic['F::Security']).toBeDefined()
     })
   })
