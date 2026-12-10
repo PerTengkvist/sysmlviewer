@@ -5,14 +5,16 @@ import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import type { RedrawDirection } from '../../layout/dependencyLayout'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
+import { feedbackEdgeIds, layoutFlow, routeFlowLoops } from '../../layout/flowLayout'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { ActionNodeData } from './ActionNode'
 import { fixedActionNodeSize } from './actionNodeSize'
 
-const COL_W = 200
-const ROW_H = 100
-const LEFT = 40
-const TOP = 140
+/**
+ * Placement of a flow that has no layout of its own: the middle lane's centre
+ * line (`cross`) and the first layer's start (`along`), as in layoutFlow.
+ */
+export const ACTION_FLOW_LAYOUT = { along: 48, cross: 240, layerGap: 40, laneGap: 60 }
 
 export function prettyLabel(name: string, isDecision: boolean): string {
   const spaced = name.includes(' ')
@@ -62,23 +64,19 @@ export function edgeLabel(succ: SemanticElement): string {
   return succ.name
 }
 
-/** 0 = YES branch, 2 = NO branch, 1 = anything else. */
-function branchRank(succ: SemanticElement): number {
-  const label = edgeLabel(succ)
-  return label === 'YES' ? 0 : label === 'NO' ? 2 : 1
-}
-
 /**
  * Direction of a saved layout: TD when the successions mostly run down, LR
  * when they mostly run right. The direction is not stored with the view, so
  * a top-down layout would otherwise reopen with left/right edge handles.
- * Null when some action has no position. Only for the view's own layout: the
+ * A loop edge is not counted: it runs against the flow. Null when some action
+ * has no position. Only for the view's own layout: the
  * backend also sends project default positions for a view without one.
  */
 function savedFlowDir(
   actions: SemanticElement[],
   successions: SemanticElement[],
   nodes: ViewPayload['visualization']['nodes'],
+  feedback: Set<string> = new Set(),
 ): RedrawDirection | null {
   if (!actions.length || actions.some((a) => !nodes[a.id])) return null
   const center = (id: string) => {
@@ -88,6 +86,7 @@ function savedFlowDir(
   let dx = 0
   let dy = 0
   for (const s of successions) {
+    if (feedback.has(s.id)) continue
     if (!s.sourceId || !s.targetId || !nodes[s.sourceId] || !nodes[s.targetId]) continue
     const a = center(s.sourceId)
     const b = center(s.targetId)
@@ -119,12 +118,32 @@ export function buildActionFlowGraph(
     (e) => e.kind === 'action' && e.parentId === rootId,
   )
 
+  // Model order: the order of the root's children, then anything else by id.
+  const modelOrder = new Map((semantic[rootId]?.children ?? []).map((cid, i) => [cid, i]))
   const successions = Object.values(semantic)
     .filter((e) => e.kind === 'succession' && e.parentId === rootId)
-    .sort((a, b) => a.id.localeCompare(b.id))
+    .sort(
+      (a, b) =>
+        (modelOrder.get(a.id) ?? Infinity) - (modelOrder.get(b.id) ?? Infinity) ||
+        a.id.localeCompare(b.id),
+    )
+  const start =
+    actions.find(isStartEl) ||
+    actions.find((a) => !successions.some((s) => s.targetId === a.id))
+  const actionIds = new Set(actions.map((a) => a.id))
+  const flowEdges: Edge[] = successions
+    .filter((s) => s.sourceId && s.targetId && actionIds.has(s.sourceId) && actionIds.has(s.targetId))
+    .map((s) => {
+      const label = edgeLabel(s)
+      // The branch hint the lanes are read from.
+      const sourceHandle = label === 'YES' ? 'yes' : label === 'NO' ? 'no' : undefined
+      return { id: s.id, source: s.sourceId!, target: s.targetId!, sourceHandle }
+    })
+  const edgeOrder = new Map(successions.map((s, i) => [s.id, i]))
+  const feedback = feedbackEdgeIds(flowEdges, start?.id, edgeOrder)
 
   if (view.hasViewLayout) {
-    flowDir = savedFlowDir(actions, successions, visualization.nodes) ?? flowDir
+    flowDir = savedFlowDir(actions, successions, visualization.nodes, feedback) ?? flowDir
   }
 
   const outs = new Map<string, SemanticElement[]>()
@@ -135,62 +154,12 @@ export function buildActionFlowGraph(
     outs.set(s.sourceId, list)
   }
 
-  // Layered positions: walk from start; YES branch row -1, NO branch row +1
-  const pos = new Map<string, { col: number; row: number }>()
-  const start =
-    actions.find(isStartEl) ||
-    actions.find((a) => !(successions.some((s) => s.targetId === a.id)))
-
-  if (start) {
-    const queue: { id: string; col: number; row: number }[] = [
-      { id: start.id, col: 0, row: 0 },
-    ]
-    const seen = new Set<string>()
-    while (queue.length) {
-      const cur = queue.shift()!
-      if (seen.has(cur.id)) {
-        // Prefer earlier column when converging
-        const prev = pos.get(cur.id)
-        if (prev && cur.col > prev.col) pos.set(cur.id, { col: cur.col, row: prev.row })
-        continue
-      }
-      seen.add(cur.id)
-      pos.set(cur.id, { col: cur.col, row: cur.row })
-      const nexts = outs.get(cur.id) || []
-      if (nexts.length <= 1) {
-        for (const s of nexts) {
-          if (s.targetId) queue.push({ id: s.targetId, col: cur.col + 1, row: cur.row })
-        }
-      } else {
-        const ordered = [...nexts].sort((a, b) => branchRank(a) - branchRank(b))
-        ordered.forEach((s, i) => {
-          if (!s.targetId) return
-          const rank = branchRank(s)
-          const row =
-            rank === 0
-              ? cur.row - 1
-              : rank === 2
-                ? cur.row + 1
-                : cur.row + (i === 0 ? -1 : 1)
-          queue.push({ id: s.targetId, col: cur.col + 1, row })
-        })
-      }
-    }
-  }
-
-  for (const a of actions) {
-    if (!pos.has(a.id)) {
-      pos.set(a.id, { col: pos.size, row: 0 })
-    }
-  }
-
   const nodes: Node[] = actions.map((act) => {
     const viz = visualization.nodes[act.id]
     const startNode = isStartEl(act)
     const doneNode = isDoneEl(act)
     const outCount = (outs.get(act.id) || []).length
     const decisionNode = !startNode && !doneNode && isDecisionEl(act, outCount)
-    const p = pos.get(act.id) || { col: 0, row: 0 }
     const performedBy =
       startNode || doneNode || decisionNode ? undefined : performerNames(act.id)
     const data: ActionNodeData = {
@@ -211,10 +180,7 @@ export function buildActionFlowGraph(
     return {
       id: act.id,
       type: 'action',
-      position: {
-        x: viz?.x ?? LEFT + p.col * COL_W,
-        y: viz?.y ?? TOP + p.row * ROW_H,
-      },
+      position: { x: 0, y: 0 },
       style: fixed ?? {
         width: viz?.width && viz.width >= 20 ? viz.width : defaultW,
         height:
@@ -228,6 +194,24 @@ export function buildActionFlowGraph(
       data,
     }
   })
+
+  // Positions: the view's own layout as saved, else the flow layout (the
+  // project default positions know nothing of the flow). A step the saved
+  // layout lacks is placed by the flow layout too.
+  const placed = layoutFlow(nodes, flowEdges, start?.id, {
+    dir: flowDir,
+    origin:
+      flowDir === 'TD'
+        ? { x: ACTION_FLOW_LAYOUT.cross, y: ACTION_FLOW_LAYOUT.along }
+        : { x: ACTION_FLOW_LAYOUT.along, y: ACTION_FLOW_LAYOUT.cross },
+    layerGap: ACTION_FLOW_LAYOUT.layerGap,
+    laneGap: ACTION_FLOW_LAYOUT.laneGap,
+    order: edgeOrder,
+  })
+  for (const n of nodes) {
+    const viz = view.hasViewLayout ? visualization.nodes[n.id] : undefined
+    n.position = { x: viz?.x ?? placed[n.id].x, y: viz?.y ?? placed[n.id].y }
+  }
 
   const idSet = new Set(nodes.map((n) => n.id))
   const rawEdges: Edge[] = successions
@@ -265,6 +249,6 @@ export function buildActionFlowGraph(
 
   return {
     nodes,
-    edges: orientEdgeHandles(rawEdges, flowDir, nodes),
+    edges: routeFlowLoops(nodes, orientEdgeHandles(rawEdges, flowDir, nodes), feedback, flowDir),
   }
 }
