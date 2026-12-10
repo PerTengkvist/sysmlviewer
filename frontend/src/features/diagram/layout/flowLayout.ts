@@ -223,3 +223,86 @@ export function layoutFlowTopDown(
     laneGap: opts.laneGap,
   })
 }
+
+/** Clear space between the nodes of a loop and its corridor. */
+export const LOOP_GAP = 24
+/** Distance between the corridors of nested loops. */
+export const LOOP_STEP = 16
+
+function box(n: Node): { x: number; y: number; w: number; h: number } {
+  const w = Number(n.style?.width) || n.width || n.measured?.width || 0
+  const h = Number(n.style?.height) || n.height || n.measured?.height || 0
+  return { x: n.position.x, y: n.position.y, w, h }
+}
+
+function isDecisionNode(n: Node | undefined): boolean {
+  return !!(n?.data as { isDecision?: boolean } | undefined)?.isDecision
+}
+
+/**
+ * Routes the loop edges of an oriented flow beside it: TD on the right
+ * (leave and enter on the right side), LR below. The corridor lies outside
+ * every node in the band the loop spans, as `pathOptions.offset` of the
+ * smoothstep edge; nested loops step outwards. The one other branch of a
+ * looping decision goes straight on. Other edges are returned as they are.
+ */
+export function routeFlowLoops(
+  nodes: Node[],
+  edges: Edge[],
+  feedback: Set<string>,
+  dir: FlowDirection,
+): Edge[] {
+  if (!feedback.size) return edges
+  const td = dir === 'TD'
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  // The band a loop spans along the flow, and where its ends are.
+  const loops = edges
+    .filter((e) => feedback.has(e.id) && byId.has(e.source) && byId.has(e.target))
+    .map((e) => {
+      const s = box(byId.get(e.source)!)
+      const t = box(byId.get(e.target)!)
+      const lo = td ? Math.min(s.y, t.y) : Math.min(s.x, t.x)
+      const hi = td ? Math.max(s.y + s.h, t.y + t.h) : Math.max(s.x + s.w, t.x + t.w)
+      const edgeOut = td ? Math.max(s.x + s.w, t.x + t.w) : Math.max(s.y + s.h, t.y + t.h)
+      return { e, lo, hi, edgeOut }
+    })
+  const loopOut = new Map<string, number>()
+  for (const l of loops) {
+    let reach = l.edgeOut
+    for (const n of nodes) {
+      const b = box(n)
+      const from = td ? b.y : b.x
+      const to = td ? b.y + b.h : b.x + b.w
+      if (to > l.lo && from < l.hi) reach = Math.max(reach, td ? b.x + b.w : b.y + b.h)
+    }
+    const inner = loops.filter((o) => o !== l && o.lo >= l.lo && o.hi <= l.hi && (o.lo > l.lo || o.hi < l.hi)).length
+    const corridor = reach + LOOP_GAP + inner * LOOP_STEP
+    loopOut.set(l.e.id, Math.max(LOOP_GAP, corridor - l.edgeOut))
+  }
+
+  const loopingDecisions = new Set(
+    loops.filter((l) => isDecisionNode(byId.get(l.e.source))).map((l) => l.e.source),
+  )
+  const forwardOut = new Map<string, number>()
+  for (const e of edges) {
+    if (!feedback.has(e.id)) forwardOut.set(e.source, (forwardOut.get(e.source) || 0) + 1)
+  }
+  return edges.map((e) => {
+    if (feedback.has(e.id) && loopOut.has(e.id)) {
+      const decision = isDecisionNode(byId.get(e.source))
+      return {
+        ...e,
+        sourceHandle: td ? (decision ? 'out-right' : 'out') : decision ? 'out-bottom' : 'bottom',
+        targetHandle: td ? 'in-right' : 'in-bottom',
+        type: 'smoothstep',
+        pathOptions: { offset: loopOut.get(e.id) },
+        data: { ...((e.data || {}) as Record<string, unknown>), feedback: true },
+      } as Edge
+    }
+    // The layout keeps that branch in the decision's lane.
+    if (!feedback.has(e.id) && loopingDecisions.has(e.source) && forwardOut.get(e.source) === 1) {
+      return { ...e, sourceHandle: td ? 'out-bottom' : 'out-right' }
+    }
+    return e
+  })
+}

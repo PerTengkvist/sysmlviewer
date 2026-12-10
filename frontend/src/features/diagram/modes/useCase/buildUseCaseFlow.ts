@@ -4,7 +4,7 @@ import { MarkerType } from '@xyflow/react'
 import type { SemanticElement } from '../../../../api'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
 import { fixedActionNodeSize } from '../actionFlow/actionNodeSize'
-import { feedbackEdgeIds, layoutFlowTopDown } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlowTopDown, routeFlowLoops } from '../../layout/flowLayout'
 import {
   elementDisplayName,
   useCaseRequirementLinks,
@@ -271,30 +271,10 @@ function hintBranches(nodes: Node[], edges: Edge[]): Edge[] {
  * column; the one other branch of a looping decision then goes straight down.
  */
 function orientFlowPorts(nodes: Node[], hinted: Edge[], startId: string | undefined): Edge[] {
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  const feedback = feedbackEdgeIds(hinted, startId)
-  const oriented = orientEdgeHandles(hinted, 'TD', nodes)
-  const loopingDecisions = new Set(
-    oriented.filter((e) => feedback.has(e.id) && isDecision(byId.get(e.source))).map((e) => e.source),
+  return routeFlowLoops(
+    nodes,
+    orientEdgeHandles(hinted, 'TD', nodes),
+    feedbackEdgeIds(hinted, startId),
+    'TD',
   )
-  const forwardOut = new Map<string, number>()
-  for (const e of oriented) {
-    if (!feedback.has(e.id)) forwardOut.set(e.source, (forwardOut.get(e.source) || 0) + 1)
-  }
-  return oriented.map((e) => {
-    if (feedback.has(e.id)) {
-      return {
-        ...e,
-        sourceHandle: isDecision(byId.get(e.source)) ? 'out-right' : 'out',
-        targetHandle: 'in-right',
-        type: 'smoothstep',
-        data: { ...(e.data as Record<string, unknown>), feedback: true },
-      }
-    }
-    // The layout keeps that branch in the decision's lane.
-    if (loopingDecisions.has(e.source) && forwardOut.get(e.source) === 1) {
-      return { ...e, sourceHandle: 'out-bottom' }
-    }
-    return e
-  })
 }

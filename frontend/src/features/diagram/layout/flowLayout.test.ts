@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { feedbackEdgeIds, layoutFlow, layoutFlowTopDown } from './flowLayout'
+import { feedbackEdgeIds, layoutFlow, layoutFlowTopDown, LOOP_GAP, LOOP_STEP, routeFlowLoops } from './flowLayout'
 
 const e = (source: string, target: string, id = `${source}>${target}`): Edge => ({ id, source, target })
 
@@ -178,5 +178,107 @@ describe('layoutFlow', () => {
     const a = layoutFlowTopDown(CHARGE_NODES, CHARGE_EDGES, 'start', { centerX: 300, top: 40, rowGap: 40, laneGap: 60 })
     const b = layoutFlow(CHARGE_NODES, CHARGE_EDGES, 'start', { ...OPTS, dir: 'TD' })
     expect(a).toEqual(b)
+  })
+})
+
+describe('routeFlowLoops', () => {
+  const at = (n: Node, x: number, y: number): Node => ({ ...n, position: { x, y } })
+  const offsetOf = (edge: Edge) => (edge as { pathOptions?: { offset?: number } }).pathOptions?.offset ?? 0
+  const withHandles = (edge: Edge, sourceHandle: string, targetHandle: string): Edge => ({
+    ...edge,
+    sourceHandle,
+    targetHandle,
+  })
+
+  // TD: a chain down x = 0..150, with a step in a right-hand lane beside it.
+  const tdNodes = [
+    at(node('a'), 0, 0),
+    at(node('b'), 0, 100),
+    at(node('side'), 260, 100),
+    at(node('c'), 0, 200),
+    at(node('g', 'decision'), 30, 300),
+  ]
+  const tdEdges = [
+    withHandles(e('a', 'b'), 'bottom', 'top'),
+    withHandles(e('b', 'c'), 'bottom', 'top'),
+    withHandles(e('c', 'g'), 'bottom', 'in-top'),
+    withHandles(e('g', 'a'), 'out-left', 'top'),
+  ]
+
+  it('TD: a loop leaves on the right of an action and of a decision and enters on the right', () => {
+    const feedback = new Set(['g>a'])
+    const loop = routeFlowLoops(tdNodes, tdEdges, feedback, 'TD').find((x) => x.id === 'g>a')!
+    expect(loop).toMatchObject({ sourceHandle: 'out-right', targetHandle: 'in-right', type: 'smoothstep' })
+    expect((loop.data as { feedback?: boolean }).feedback).toBe(true)
+    const fromAction = routeFlowLoops(
+      tdNodes,
+      [...tdEdges, withHandles(e('c', 'b', 'c>b'), 'bottom', 'top')],
+      new Set(['c>b']),
+      'TD',
+    ).find((x) => x.id === 'c>b')!
+    expect(fromAction).toMatchObject({ sourceHandle: 'out', targetHandle: 'in-right' })
+  })
+
+  it('LR: a loop leaves at the bottom and enters at the bottom', () => {
+    const nodes = [at(node('a'), 0, 0), at(node('b'), 200, 0), at(node('g', 'decision'), 400, -17)]
+    const edges = [
+      withHandles(e('a', 'b'), 'out', 'in'),
+      withHandles(e('b', 'g'), 'out', 'in-left'),
+      withHandles(e('g', 'a'), 'out-top', 'in'),
+      withHandles(e('b', 'a', 'b>a'), 'out', 'in'),
+    ]
+    const routed = routeFlowLoops(nodes, edges, new Set(['g>a', 'b>a']), 'LR')
+    expect(routed.find((x) => x.id === 'g>a')).toMatchObject({ sourceHandle: 'out-bottom', targetHandle: 'in-bottom' })
+    expect(routed.find((x) => x.id === 'b>a')).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'in-bottom' })
+  })
+
+  it('the other branch of a looping decision goes straight on', () => {
+    const forward = withHandles({ ...e('g', 'done'), sourceHandle: 'no' }, 'out-right', 'top')
+    const nodes = [...tdNodes, at(node('done', 'done'), 70, 420)]
+    const td = routeFlowLoops(nodes, [...tdEdges, withHandles(forward, 'out-right', 'top')], new Set(['g>a']), 'TD')
+    expect(td.find((x) => x.id === 'g>done')!.sourceHandle).toBe('out-bottom')
+    const lr = routeFlowLoops(nodes, [...tdEdges, withHandles(forward, 'out-bottom', 'in')], new Set(['g>a']), 'LR')
+    expect(lr.find((x) => x.id === 'g>done')!.sourceHandle).toBe('out-right')
+  })
+
+  it('TD: the corridor lies right of every node in the loop band, by LOOP_GAP', () => {
+    const loop = routeFlowLoops(tdNodes, tdEdges, new Set(['g>a']), 'TD').find((x) => x.id === 'g>a')!
+    const widest = Math.max(...tdNodes.map((n) => n.position.x + Number(n.style!.width)))
+    const sx = 30 + 90 // decision right tip
+    const tx = 150
+    expect(Math.max(sx, tx) + offsetOf(loop)).toBeGreaterThanOrEqual(widest + LOOP_GAP)
+  })
+
+  it('LR: the corridor lies below every node in the loop band, by LOOP_GAP', () => {
+    const nodes = [
+      at(node('a'), 0, 0),
+      at(node('side'), 200, 140),
+      at(node('b'), 200, 0),
+      at(node('c'), 400, 0),
+    ]
+    const edges = [withHandles(e('c', 'a'), 'out', 'in')]
+    const loop = routeFlowLoops(nodes, edges, new Set(['c>a']), 'LR')[0]
+    const lowest = Math.max(...nodes.map((n) => n.position.y + Number(n.style!.height)))
+    expect(Math.max(56, 56) + offsetOf(loop)).toBeGreaterThanOrEqual(lowest + LOOP_GAP)
+  })
+
+  it('an inner loop lies nearer than the loop around it', () => {
+    const nodes = [at(node('a'), 0, 0), at(node('b'), 0, 100), at(node('c'), 0, 200), at(node('d'), 0, 300)]
+    const edges = [
+      withHandles(e('a', 'b'), 'bottom', 'top'),
+      withHandles(e('b', 'c'), 'bottom', 'top'),
+      withHandles(e('c', 'd'), 'bottom', 'top'),
+      withHandles(e('c', 'b', 'c>b'), 'bottom', 'top'),
+      withHandles(e('d', 'a', 'd>a'), 'bottom', 'top'),
+    ]
+    const routed = routeFlowLoops(nodes, edges, new Set(['c>b', 'd>a']), 'TD')
+    const inner = offsetOf(routed.find((x) => x.id === 'c>b')!)
+    const outer = offsetOf(routed.find((x) => x.id === 'd>a')!)
+    expect(outer - inner).toBeGreaterThanOrEqual(LOOP_STEP)
+  })
+
+  it('returns edges that are not loops unchanged', () => {
+    const routed = routeFlowLoops(tdNodes, tdEdges, new Set(['g>a']), 'TD')
+    expect(routed.filter((x) => x.id !== 'g>a')).toEqual(tdEdges.filter((x) => x.id !== 'g>a'))
   })
 })
