@@ -133,6 +133,7 @@ import { buildStateGraph } from './modes/state/buildStateGraph'
 import { StateNode } from './modes/state/StateNode'
 import { buildActionFlowGraph } from './modes/actionFlow/buildActionFlowGraph'
 import { ActionNode } from './modes/actionFlow/ActionNode'
+import { completeFlowLayoutPatch } from './modes/actionFlow/completeFlowLayout'
 import { redrawActionFlow } from './modes/actionFlow/redrawActionFlow'
 import { buildTreeGraph } from './modes/tree/buildTreeGraph'
 import { TreeDiagramNode } from './modes/tree/TreeNode'
@@ -874,7 +875,14 @@ export function DiagramCanvas({
   onConnectPortsRef.current = onConnectPorts
   onWaypointsMovedRef.current = onWaypointsMoved
   onLabelOffsetMovedRef.current = onLabelOffsetMoved
-  onNodesMovedRef.current = onNodesMoved
+  onNodesMovedRef.current = (patch, edgePatch, viewId) =>
+    onNodesMoved(
+      modeRef.current === 'actionFlow'
+        ? completeFlowLayoutPatch(patch, nodesRef.current, viewRef.current?.hasViewLayout === true)
+        : patch,
+      edgePatch,
+      viewId,
+    )
   const onSequenceLayoutChangeRef = useRef(onSequenceLayoutChange)
   onSequenceLayoutChangeRef.current = onSequenceLayoutChange
   const onUseCaseRealizationLayoutChangeRef = useRef(onUseCaseRealizationLayoutChange)
