@@ -6,7 +6,7 @@ import { exampleProjectFile } from './diagram'
 /** The flow of flowLoopsModel in a package of its own, so both specs can add their model. */
 export const FLOW_REDRAW_FILE = 'flow_redraw_e2e.sysml'
 export const FLOW_REDRAW_ROOT = 'FlowRedraw::Retry'
-export const FLOW_REDRAW_VIEWS = ['RedrawView', 'CorridorView']
+export const FLOW_REDRAW_VIEWS = ['RedrawView', 'CorridorView', 'FreshView']
 export const viewId = (name: string) => `FlowRedraw::${name}`
 
 export const FLOW_REDRAW_MODEL = `package FlowRedraw {
@@ -24,6 +24,7 @@ export const FLOW_REDRAW_MODEL = `package FlowRedraw {
   }
   view RedrawView : ActionFlowView { expose Retry; }
   view CorridorView : ActionFlowView { expose Retry; }
+  view FreshView : ActionFlowView { expose Retry; }
 }
 `
 

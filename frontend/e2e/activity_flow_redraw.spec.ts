@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 import { exampleProjectFile, fitView, openProject, openView } from './helpers/diagram'
 import { boxOf, edgePath, type Box } from './helpers/flowLoopsModel'
 import {
-  FLOW_REDRAW_ROOT,
   addFlowRedrawModel,
   nodeSel,
   pathEnds,
@@ -173,5 +172,30 @@ test('Redraw: TD brings the canonical handles back and forgets the saved sides',
   // Top-down again: the yes branch leaves on the left tip and enters ready from above.
   expect(Math.abs(ends.start.x - now.ok.x)).toBeLessThanOrEqual(tol)
   expect(Math.abs(ends.end.y - now.ready.y)).toBeLessThanOrEqual(tol)
-  expect(FLOW_REDRAW_ROOT).toContain('Retry')
+})
+
+test('in a view without a layout of its own the sides are saved with the positions they were drawn on', async ({ page }) => {
+  await openView(page, viewId('FreshView'))
+  await fitView(page)
+  const before = await boxes(page)
+  const url = `/api/projects/${ids.projectId}/views/${encodeURIComponent(viewId('FreshView'))}`
+  expect(((await (await page.request.get(url)).json()) as { hasViewLayout?: boolean }).hasViewLayout).toBeFalsy()
+
+  await page.getByRole('button', { name: 'Redraw: Connections', exact: true }).click()
+  await page.waitForTimeout(900)
+  const payload = (await (await page.request.get(url)).json()) as {
+    hasViewLayout?: boolean
+    visualization: { nodes: Record<string, { x: number; y: number }> }
+  }
+  expect(payload.hasViewLayout).toBe(true)
+  const start = payload.visualization.nodes[`${'FlowRedraw::Retry'}::start`]
+  expect(start).toBeTruthy()
+  // The saved layout is the one that was on screen.
+  await openView(page, viewId('FreshView'))
+  await fitView(page)
+  const after = await boxes(page)
+  for (const s of STEPS) {
+    expect(Math.abs(after[s].x - after.start.x - (before[s].x - before.start.x)), `${s} x`).toBeLessThanOrEqual(2)
+    expect(Math.abs(after[s].y - after.start.y - (before[s].y - before.start.y)), `${s} y`).toBeLessThanOrEqual(2)
+  }
 })

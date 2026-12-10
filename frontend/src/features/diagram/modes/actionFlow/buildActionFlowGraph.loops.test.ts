@@ -221,6 +221,12 @@ describe('buildActionFlowGraph with saved sides', () => {
     expect((edgeOf(td.edges, 'succ2') as { pathOptions?: unknown }).pathOptions).toBeUndefined()
   })
 
+  it('marks the lines drawn on saved sides, and only those', () => {
+    const { edges } = buildActionFlowGraph(withSides(plainView(), { succ2: { sourceSide: 'right', targetSide: 'left' } }), 'light', 'LR')
+    expect((edgeOf(edges, 'succ2').data as { savedSides?: boolean }).savedSides).toBe(true)
+    expect((edgeOf(edges, 'succ3').data as { savedSides?: boolean }).savedSides).toBeUndefined()
+  })
+
   it('uses the handles of a decision and of start for the saved sides', () => {
     const view = withSides(plainView(), {
       succ1: { sourceSide: 'left', targetSide: 'top' },

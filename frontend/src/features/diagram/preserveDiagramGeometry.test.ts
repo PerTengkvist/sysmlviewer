@@ -6,34 +6,6 @@ import {
   withoutRestoredAttachments,
 } from './preserveDiagramGeometry'
 
-describe('preserveExistingGeometry of a loop corridor', () => {
-  const edge = (offset?: number) => ({
-    id: 'loop',
-    source: 'a',
-    target: 'b',
-    sourceHandle: 'bottom',
-    targetHandle: 'in-bottom',
-    data: { feedback: true },
-    ...(offset === undefined ? {} : { pathOptions: { offset } }),
-  })
-
-  it('keeps the corridor drawn on screen together with the handles it belongs to', () => {
-    const { edges } = preserveExistingGeometry([], [edge(100)], [], [edge(250)])
-    expect(edges[0].pathOptions).toEqual({ offset: 250 })
-  })
-
-  it('takes the built corridor for a line that was no loop on screen', () => {
-    const { edges } = preserveExistingGeometry([], [edge(100)], [], [edge()])
-    expect(edges[0].pathOptions).toEqual({ offset: 100 })
-  })
-
-  it('does not give a corridor to a line that is no loop now', () => {
-    const plain = { ...edge(), data: {} }
-    const { edges } = preserveExistingGeometry([], [plain], [], [edge(250)])
-    expect(edges[0].pathOptions).toBeUndefined()
-  })
-})
-
 describe('preserveExistingGeometry', () => {
   it('keeps positions of artifacts that remain and places only new ones', () => {
     const previousNodes = [

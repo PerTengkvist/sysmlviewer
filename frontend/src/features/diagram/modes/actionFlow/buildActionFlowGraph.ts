@@ -246,7 +246,7 @@ export function buildActionFlowGraph(
     const targetHandle = flowHandleId(shapeOf.get(e.target)!, 'target', saved.targetSide)
     if (!sourceHandle || !targetHandle) return e
     keep.add(e.id)
-    return { ...e, sourceHandle, targetHandle }
+    return { ...e, sourceHandle, targetHandle, data: { ...((e.data || {}) as Record<string, unknown>), savedSides: true } }
   })
   return { nodes, edges: routeFlowLoops(nodes, placedEdges, feedback, flowDir, keep) }
 }

@@ -133,8 +133,9 @@ import { buildStateGraph } from './modes/state/buildStateGraph'
 import { StateNode } from './modes/state/StateNode'
 import { buildActionFlowGraph } from './modes/actionFlow/buildActionFlowGraph'
 import { ActionNode } from './modes/actionFlow/ActionNode'
-import { completeFlowLayoutPatch } from './modes/actionFlow/completeFlowLayout'
+import { completeFlowLayoutPatch, flowConnectionsNodePatch, restoredNodePatch } from './modes/actionFlow/completeFlowLayout'
 import { flowStartId, redrawActionFlow } from './modes/actionFlow/redrawActionFlow'
+import { rerouteFlowLoops } from './modes/actionFlow/rerouteFlowLoops'
 import { redrawFlowConnections } from './modes/actionFlow/redrawFlowConnections'
 import { buildTreeGraph } from './modes/tree/buildTreeGraph'
 import { TreeDiagramNode } from './modes/tree/TreeNode'
@@ -1162,7 +1163,7 @@ export function DiagramCanvas({
         })
     }
     const previousViewId = viewKeyRef.current?.split('|')[1]
-    const geometry =
+    const preserved =
       previousViewId &&
       previousViewId === view.view.id &&
       nodesRef.current.length &&
@@ -1179,6 +1180,12 @@ export function DiagramCanvas({
             ),
           )
         : { nodes: built.nodes, edges: built.edges }
+    // The built corridors come from the positions the view last saw; draw them
+    // again from the ones on screen.
+    const geometry =
+      view.diagramMode === 'actionFlow' && preserved.nodes !== built.nodes
+        ? { nodes: preserved.nodes, edges: rerouteFlowLoops(preserved.nodes, preserved.edges) }
+        : preserved
     restoredAttachmentRef.current = { edges: new Set(), nodes: new Set() }
     setNodes(
       geometry.nodes.map((node) => ({
@@ -1922,6 +1929,9 @@ export function DiagramCanvas({
         setEdges(redrawn.edges)
         // The sides saved by Redraw: Connections are cleared with the old layout.
         onNodesMovedRef.current(redrawn.nodePatch, redrawn.edgePatch)
+        // Not undoable (as before): an undo would put sides back on the new layout.
+        vizHistoryRef.current.clear()
+        setHistoryTick((n) => n + 1)
         setLayoutEpoch((n) => n + 1)
         return
       }
@@ -2106,24 +2116,19 @@ export function DiagramCanvas({
     setHistoryTick((n) => n + 1)
   }, [])
 
-  /** Before a change of lines only: undo must not touch the positions (of a layout never saved). */
-  const pushEdgeVizHistory = useCallback(() => {
-    const viz = viewRef.current?.visualization
-    if (!viz) return
-    vizHistoryRef.current.push({ nodes: {}, edges: viz.edges })
-    setHistoryTick((n) => n + 1)
-  }, [])
-
   const applyRedrawFlowConnections = useCallback(() => {
     const redrawn = redrawFlowConnections(nodes, edges, {
       startId: flowStartId(nodes, edges),
       order: new Map(edges.map((e, i) => [e.id, i])),
     })
     if (!Object.keys(redrawn.edgePatch).length) return
-    pushEdgeVizHistory()
+    pushVizHistory()
     setEdges(redrawn.edges)
-    onNodesMovedRef.current({}, redrawn.edgePatch)
-  }, [nodes, edges, pushEdgeVizHistory])
+    onNodesMovedRef.current(
+      flowConnectionsNodePatch(nodes, view?.hasViewLayout === true),
+      redrawn.edgePatch,
+    )
+  }, [nodes, edges, view?.hasViewLayout, pushVizHistory])
 
   const restoreVizSnapshot = useCallback(
     (
@@ -2145,15 +2150,10 @@ export function DiagramCanvas({
           marked.nodes.add(id)
         }
       }
-      const nodePatch: Record<string, Partial<VisualizationNode>> = {}
-      // A flow without a layout of its own shows the flow layout; the positions
-      // of the snapshot are the project defaults and must not become its layout.
-      const unsavedFlow = modeRef.current === 'actionFlow' && viewRef.current?.hasViewLayout !== true
-      for (const [id, node] of Object.entries(unsavedFlow ? {} : snap.nodes)) {
-        // A name at its default place has no saved offset, so undo must clear it.
-        // Same for boundary anchors a relation redraw added.
-        nodePatch[id] = { labelOffset: null, anchors: null, ...node }
-      }
+      const nodePatch = restoredNodePatch(
+        snap.nodes,
+        modeRef.current === 'actionFlow' && viewRef.current?.hasViewLayout !== true,
+      )
       const edgePatch: Record<string, Partial<VisualizationEdge>> = {}
       for (const [id, edge] of Object.entries(snap.edges)) {
         // An edge that had no saved attachment gets it cleared again.
