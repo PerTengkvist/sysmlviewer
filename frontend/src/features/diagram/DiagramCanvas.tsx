@@ -134,7 +134,8 @@ import { StateNode } from './modes/state/StateNode'
 import { buildActionFlowGraph } from './modes/actionFlow/buildActionFlowGraph'
 import { ActionNode } from './modes/actionFlow/ActionNode'
 import { completeFlowLayoutPatch } from './modes/actionFlow/completeFlowLayout'
-import { redrawActionFlow } from './modes/actionFlow/redrawActionFlow'
+import { flowStartId, redrawActionFlow } from './modes/actionFlow/redrawActionFlow'
+import { redrawFlowConnections } from './modes/actionFlow/redrawFlowConnections'
 import { buildTreeGraph } from './modes/tree/buildTreeGraph'
 import { TreeDiagramNode } from './modes/tree/TreeNode'
 import { buildAllocationGraph } from './modes/allocation/buildAllocationGraph'
@@ -1916,10 +1917,11 @@ export function DiagramCanvas({
       if (mode === 'actionFlow') {
         // Loops get their own layers and a corridor; the other modes keep the
         // dependency layers.
-        const redrawn = redrawActionFlow(nodes, edges, direction)
+        const redrawn = redrawActionFlow(nodes, edges, direction, view?.visualization.edges)
         setNodes(redrawn.nodes)
         setEdges(redrawn.edges)
-        onNodesMovedRef.current(redrawn.nodePatch)
+        // The sides saved by Redraw: Connections are cleared with the old layout.
+        onNodesMovedRef.current(redrawn.nodePatch, redrawn.edgePatch)
         setLayoutEpoch((n) => n + 1)
         return
       }
@@ -2104,6 +2106,25 @@ export function DiagramCanvas({
     setHistoryTick((n) => n + 1)
   }, [])
 
+  /** Before a change of lines only: undo must not touch the positions (of a layout never saved). */
+  const pushEdgeVizHistory = useCallback(() => {
+    const viz = viewRef.current?.visualization
+    if (!viz) return
+    vizHistoryRef.current.push({ nodes: {}, edges: viz.edges })
+    setHistoryTick((n) => n + 1)
+  }, [])
+
+  const applyRedrawFlowConnections = useCallback(() => {
+    const redrawn = redrawFlowConnections(nodes, edges, {
+      startId: flowStartId(nodes, edges),
+      order: new Map(edges.map((e, i) => [e.id, i])),
+    })
+    if (!Object.keys(redrawn.edgePatch).length) return
+    pushEdgeVizHistory()
+    setEdges(redrawn.edges)
+    onNodesMovedRef.current({}, redrawn.edgePatch)
+  }, [nodes, edges, pushEdgeVizHistory])
+
   const restoreVizSnapshot = useCallback(
     (
       snap: {
@@ -2125,7 +2146,10 @@ export function DiagramCanvas({
         }
       }
       const nodePatch: Record<string, Partial<VisualizationNode>> = {}
-      for (const [id, node] of Object.entries(snap.nodes)) {
+      // A flow without a layout of its own shows the flow layout; the positions
+      // of the snapshot are the project defaults and must not become its layout.
+      const unsavedFlow = modeRef.current === 'actionFlow' && viewRef.current?.hasViewLayout !== true
+      for (const [id, node] of Object.entries(unsavedFlow ? {} : snap.nodes)) {
         // A name at its default place has no saved offset, so undo must clear it.
         // Same for boundary anchors a relation redraw added.
         nodePatch[id] = { labelOffset: null, anchors: null, ...node }
@@ -3396,6 +3420,15 @@ export function DiagramCanvas({
                 <button type="button" onClick={() => applyRedraw('LR')} title="Redraw left-right">
                   Redraw: LR
                 </button>
+                {mode === 'actionFlow' ? (
+                  <button
+                    type="button"
+                    onClick={applyRedrawFlowConnections}
+                    title="Recompute where each flow line leaves and enters its steps, and route loops beside the flow (does not move nodes)"
+                  >
+                    Redraw: Connections
+                  </button>
+                ) : null}
                 {mode === 'useCase' ? (
                   <button
                     type="button"
