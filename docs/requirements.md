@@ -27,6 +27,7 @@ A web service that visualizes SysMLv2 files and projects, with a separate *seman
 | FR-15 | Canvas can show text content of a selected `.sysml` file (read-only in alpha) |
 | FR-16 | Canvas supports diagram modes: interconnection (`whitebox`/`structure`), Sequence, State Transition, Action Flow, Tree — selected via SysML `view : TypeRef`. A sequence is an `interaction def` (older dialect) or a SysML v2 `occurrence def` whose parts are the lifelines |
 | FR-17 | Sequence/State/Action/Tree views are viewer-first: parse, render, select, persist layout (a sequence keeps its lifeline order and widths per view, for `interaction def` and `occurrence def` alike) |
+| FR-18 | A view can filter its artefacts in the viewer: per row hide or show only what matches by name, stereotype or type (the type chain included). Saved with the view; the SysML `filter` is unchanged |
 
 ## Non-functional requirements
 

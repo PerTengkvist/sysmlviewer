@@ -456,3 +456,30 @@ def test_unknown_match_field_falls_back_to_name():
         }
     )
     assert layout.view_filters[0]["matchField"] == "name"
+
+
+def test_legacy_view_filter_row_without_mode_is_unchanged():
+    row = {
+        "id": "vf-1",
+        "kind": "part",
+        "matchField": "any",
+        "namePattern": "Function",
+        "enabled": True,
+    }
+    layout = ViewLayout.from_dict({"viewFilters": [dict(row)]})
+    assert layout.to_dict()["viewFilters"] == [row]
+
+
+def test_view_filter_mode_is_case_insensitive_and_stored_only_for_include():
+    base = {"id": "a", "kind": "part", "namePattern": "X", "enabled": True}
+    layout = ViewLayout.from_dict(
+        {
+            "viewFilters": [
+                {**base, "mode": " Include "},
+                {**base, "id": "b", "mode": "EXCLUDE"},
+                {**base, "id": "c", "mode": 3},
+            ]
+        }
+    )
+    modes = [r.get("mode") for r in layout.view_filters]
+    assert modes == ["include", None, None]

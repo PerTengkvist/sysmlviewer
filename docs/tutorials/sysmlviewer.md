@@ -128,12 +128,17 @@ The requirements table has its own toolbar buttons, **Flat** and **Hierarchical*
 Several settings decide how much a diagram shows:
 
 - **Hierarchical levels**: how many levels of nested parts are drawn. The default is set in Settings; a single diagram can override it under **Diagram levels** at the top of the Details panel (**Override global levels**).
-- **View filter**: click an empty part of the canvas so that Details shows the view itself, then click **view-filter** to filter out artefacts in that view.
+- **View filter**: click an empty part of the canvas so that Details shows the view itself, then click **view-filter** to filter artefacts in that view.
+  - **Mode** is `hide` (the default: matching artefacts are removed) or `show only` (only matching artefacts of the row's kind are kept).
   - **Artefact** is the kind of element a row applies to (`part`, `dependency`, `port` and so on). **Field** is what the **Pattern** is compared with: `name`, `stereotype`, `type`, or `any` (name, stereotype or type).
   - `type` matches what an element is typed by (`: T`, or `:> T` on a definition; on a usage `:>` is subsetting and sets no type) and the definitions that `T` specializes, by simple or qualified name. If a definition's own type cannot be resolved (for example a library that is not loaded), its written reference is used. With `part def Security :> Function;`, a row `part` / `type` / `Function` hides `Security` and every part typed by `Security`, but not the definition `Function` itself (use `name` for that).
   - The pattern is a glob where only `*` is a wildcard. It must match the whole value and is case sensitive, so `Function` does not match `FunctionNode`; use `Function*` for both.
   - On an action or a step, `type` compares the reference as written (for example `securityFlow.checkCredential`), not each part of the dotted path.
   - A hidden element takes its children and its relations with it.
+  - How rows combine: rows of the same mode are OR. A `show only` row limits only its own kind, so `show only` / `part` leaves ports and dependencies alone (a dependency still disappears when one end is hidden). Several `show only` rows of one kind keep what any of them matches. An element of the row's kind must match or contain a match, so ancestors of a match are kept; other kinds are never filtered by the row (a package stays). This includes the view's exposed roots, so `show only` / `requirement` / `name` / `Range` hides the exposed requirements that do not match. `hide` wins over `show only`, and a hidden ancestor hides a kept descendant.
+  - A `show only` row also hides nested elements of its own kind that do not match. `show only` / `part` / `type` / `Function` removes the `FunctionNode` parts inside the functions. To keep them, add a second row `type` / `FunctionNode` (rows in the same mode combine with OR), or use `Function*`.
+  - Some views take their structure from the model rather than from the filtered elements, so part rows (hide or show only) do not remove everything there. In a use case realization view the lanes come from the realization and stay, whatever the part rows say. In realization and chain views a `show only` row of the root's kind that the root does not match hides the root itself: `useCase` / `name` / `Brake` in `DriveRealizationView` leaves empty lanes. A row that matches nothing empties the view, the same as hiding `*`.
+  - The view filter only narrows what the view's own SysML `filter` has let through. It cannot bring back an element that the `filter` removed.
 - **Structure notation** and **Attributes** in Settings.
 - **View mode** in Settings switches between light and dark.
 

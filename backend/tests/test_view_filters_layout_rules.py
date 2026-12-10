@@ -154,3 +154,48 @@ def test_view_filters_type_field_roundtrip(tmp_path: Path):
     ).json()
     assert payload["viewFilters"] == filters
     assert payload["viewFilters"][0]["matchField"] == "type"
+
+
+def _patch_and_get_filters(tmp_path: Path, filters: list[dict]) -> list[dict]:
+    client, project_id, view_id = _client(tmp_path)
+    patched = client.patch(
+        api_url(f"/projects/{project_id}/visualization"),
+        json={
+            "viewId": view_id,
+            "viewFilters": filters,
+            "structureNotation": "sysmlv2",
+        },
+    )
+    assert patched.status_code == 200
+    payload = client.get(
+        api_url(f"/projects/{project_id}/views/{view_id}"),
+        params={"levels": 5},
+    ).json()
+    return payload["viewFilters"]
+
+
+def _row(**extra) -> dict:
+    return {
+        "id": "f1",
+        "kind": "part",
+        "matchField": "type",
+        "namePattern": "Function",
+        "enabled": True,
+        **extra,
+    }
+
+
+def test_view_filters_include_mode_roundtrip(tmp_path: Path):
+    filters = [_row(mode="include")]
+    assert _patch_and_get_filters(tmp_path, filters) == filters
+
+
+def test_view_filters_exclude_mode_is_omitted(tmp_path: Path):
+    got = _patch_and_get_filters(tmp_path, [_row(mode="exclude")])
+    assert got == [_row()]
+    assert "mode" not in got[0]
+
+
+def test_unknown_mode_is_dropped(tmp_path: Path):
+    got = _patch_and_get_filters(tmp_path, [_row(mode="only")])
+    assert got == [_row()]

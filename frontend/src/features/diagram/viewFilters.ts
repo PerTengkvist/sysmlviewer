@@ -2,6 +2,7 @@ import type {
   SemanticElement,
   ViewPayload,
   ViewFilterMatchField,
+  ViewFilterMode,
   ViewFilterRow,
   VisualizationEdge,
   VisualizationNode,
@@ -9,7 +10,7 @@ import type {
 import { matchName } from './namePattern'
 import { isRelationElement, isRelationKind } from './relationKinds'
 
-export type { ViewFilterMatchField, ViewFilterRow }
+export type { ViewFilterMatchField, ViewFilterMode, ViewFilterRow }
 
 export type FilteredVisualization = {
   nodes: Record<string, VisualizationNode>
@@ -101,7 +102,9 @@ export function applyViewFilters(
   semantic: Record<string, SemanticElement>,
   visualization: FilteredVisualization,
   filters: ViewFilterRow[],
-  opts?: { modelSemantic?: Record<string, SemanticElement> },
+  opts?: {
+    modelSemantic?: Record<string, SemanticElement>
+  },
 ): {
   semantic: Record<string, SemanticElement>
   visualization: FilteredVisualization
@@ -123,16 +126,39 @@ export function applyViewFilters(
     return names
   }
 
-  const matchesFilter = (el: SemanticElement): boolean =>
-    active.some((f) => {
-      if (f.kind !== el.kind) return false
-      const field: ViewFilterMatchField = f.matchField || 'name'
-      return matchesPattern(el, field, f.namePattern || '*', typesOf)
-    })
+  const matchesRow = (el: SemanticElement, f: ViewFilterRow): boolean => {
+    if (f.kind !== el.kind) return false
+    const field: ViewFilterMatchField = f.matchField || 'name'
+    return matchesPattern(el, field, f.namePattern || '*', typesOf)
+  }
+  const excludeRows = active.filter((f) => f.mode !== 'include')
+  const includeRows = active.filter((f) => f.mode === 'include')
+  const includeKinds = new Set(includeRows.map((f) => f.kind))
 
-  // First pass: directly matching elements
+  // Exclude rows hide what they match.
   for (const el of Object.values(semantic)) {
-    if (matchesFilter(el)) hidden.add(el.id)
+    if (excludeRows.some((f) => matchesRow(el, f))) hidden.add(el.id)
+  }
+
+  // Include rows hide elements of their kind that match none of them, except
+  // the matches and their ancestors. Elements of other kinds (containers such
+  // as an exposed package) are never touched by an include row.
+  if (includeRows.length) {
+    const spared = new Set<string>()
+    for (const el of Object.values(semantic)) {
+      if (!includeKinds.has(el.kind)) continue
+      if (!includeRows.some((f) => f.kind === el.kind && matchesRow(el, f))) continue
+      const seenUp = new Set<string>()
+      let cur: SemanticElement | undefined = el
+      while (cur && !seenUp.has(cur.id)) {
+        seenUp.add(cur.id)
+        spared.add(cur.id)
+        cur = cur.parentId ? semantic[cur.parentId] : undefined
+      }
+    }
+    for (const el of Object.values(semantic)) {
+      if (includeKinds.has(el.kind) && !spared.has(el.id)) hidden.add(el.id)
+    }
   }
 
   // Hide ports under hidden parents (and nested children)

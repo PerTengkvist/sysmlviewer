@@ -490,6 +490,141 @@ describe('type field', () => {
     ])
   })
 
+  describe('include rows', () => {
+    const inc = (
+      matchField: ViewFilterRow['matchField'],
+      namePattern: string,
+      over: Partial<ViewFilterRow> = {},
+    ): ViewFilterRow =>
+      row({ id: `i-${matchField}-${namePattern}`, mode: 'include', matchField, namePattern, ...over })
+    const exc = (
+      matchField: ViewFilterRow['matchField'],
+      namePattern: string,
+    ): ViewFilterRow =>
+      row({ id: `e-${matchField}-${namePattern}`, mode: 'exclude', matchField, namePattern })
+
+    it('missing mode means exclude', () => {
+      const legacy = row({ matchField: 'type', namePattern: 'FunctionNode' })
+      const explicit = { ...legacy, mode: 'exclude' as const }
+      expect(hidden([legacy])).toEqual(hidden([explicit]))
+      expect(hidden([legacy])).toContain('F::Security::auth')
+    })
+
+    it('include keeps only matching elements of its kind', () => {
+      const h = hidden([inc('type', 'Function')], { modelSemantic: undefined })
+      expect(h).not.toContain('F::Security')
+      expect(h).not.toContain('F::Charging')
+      expect(h).not.toContain('L::sec')
+      expect(h).toContain('F::Function')
+      expect(h).toContain('F::FunctionNode')
+      expect(h).toContain('L::vc')
+      expect(h).toContain('F::Security::auth')
+      expect(h).toContain('F::Security::auth::p')
+      expect(h).not.toContain('F::dep1')
+      expect(h).toContain('F::spec1')
+    })
+
+    it('include leaves other kinds untouched', () => {
+      const f = fixture()
+      f.semantic['F::Security::sp'] = el({
+        id: 'F::Security::sp',
+        kind: 'port',
+        name: 'sp',
+        parentId: 'F::Security',
+      })
+      const h = hidden([inc('type', 'Function')], undefined, f)
+      expect(h).not.toContain('F::Security::sp')
+      expect(h).not.toContain('F::dep1')
+    })
+
+    it('include keeps ancestors of a match', () => {
+      const h = hidden([inc('type', 'FunctionNode')])
+      expect(h).not.toContain('F::Security::auth')
+      expect(h).not.toContain('F::Security')
+      expect(h).toContain('F::Charging')
+    })
+
+    it('several include rows of one kind are OR', () => {
+      const h = hidden([inc('type', 'Function'), inc('name', 'vc')])
+      expect(h).not.toContain('F::Security')
+      expect(h).not.toContain('L::vc')
+      expect(h).toContain('F::Function')
+    })
+
+    it('exclude wins over include', () => {
+      const h = hidden([inc('type', 'Function*'), exc('name', 'Security')])
+      expect(h).toContain('F::Security')
+      expect(h).toContain('F::Security::auth')
+      expect(h).toContain('F::Security::auth::p')
+      expect(h).not.toContain('F::Charging')
+    })
+
+    it('an excluded ancestor hides an included descendant', () => {
+      const h = hidden([inc('type', 'FunctionNode'), exc('name', 'Security')])
+      expect(h).toContain('F::Security::auth')
+    })
+
+    it('a disabled include row does not restrict', () => {
+      expect(hidden([inc('type', 'Function', { enabled: false })])).toEqual([])
+    })
+
+    const withRoots = () => {
+      const f = fixture()
+      f.semantic['F'] = el({ id: 'F', kind: 'package', name: 'F' })
+      f.semantic['F::req1'] = el({ id: 'F::req1', kind: 'requirement', name: 'Range' })
+      f.semantic['F::req2'] = el({ id: 'F::req2', kind: 'requirement', name: 'Other' })
+      return f
+    }
+
+    it('include keeps a package root', () => {
+      const h = hidden([inc('type', 'Function')], undefined, withRoots())
+      expect(h).not.toContain('F')
+    })
+
+    it('include hides exposed roots of its kind that do not match', () => {
+      const h = hidden(
+        [inc('name', 'Range', { kind: 'requirement' })],
+        undefined,
+        withRoots(),
+      )
+      expect(h).toContain('F::req2')
+      expect(h).not.toContain('F::req1')
+      expect(h).not.toContain('F')
+    })
+
+    it('a hide row hides a root-level element', () => {
+      const h = hidden([exc('name', 'Function')])
+      expect(h).toContain('F::Function')
+    })
+
+    it('include on a relation kind', () => {
+      const f = fixture()
+      f.semantic['F::dep2'] = el({
+        id: 'F::dep2',
+        kind: 'dependency',
+        name: 'dep2',
+        sourceId: 'F::Security',
+        targetId: 'F::Charging',
+        metadataKeywords: ['Other'],
+      })
+      const h = hidden(
+        [inc('stereotype', 'Energy', { kind: 'dependency' })],
+        undefined,
+        f,
+      )
+      expect(h).toEqual(['F::dep2'])
+    })
+
+    it('filterViewPayload keeps a package root under include', () => {
+      const view = payload([inc('type', 'Function')])
+      view.semantic['F'] = el({ id: 'F', kind: 'package', name: 'F' })
+      const out = filterViewPayload(view)
+      expect(out.semantic['F']).toBeDefined()
+      expect(out.semantic['F::Function']).toBeUndefined()
+      expect(out.semantic['F::Security']).toBeDefined()
+    })
+  })
+
   const payload = (rows: ViewFilterRow[]): ViewPayload => {
     const f = fixture()
     return {

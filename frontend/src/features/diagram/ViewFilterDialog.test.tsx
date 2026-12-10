@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ViewFilterRow } from '../../api'
-import { ViewFilterDialog } from './ViewFilterDialog'
+import { ViewFilterDialog, newFilterRow } from './ViewFilterDialog'
 
 const noop = () => {}
 
@@ -48,5 +48,57 @@ describe('ViewFilterDialog field', () => {
     const html = render()
     expect(html).toMatch(/Type compares with what an element is typed by or specializes/)
     expect(html).toMatch(/not the element&#x27;s own name/)
+  })
+})
+
+function modeSelect(html: string): string {
+  return html.match(/<select[^>]*aria-label="Filter mode"[^>]*>.*?<\/select>/s)?.[0] ?? ''
+}
+
+describe('ViewFilterDialog mode', () => {
+  it('each row has a mode select with hide and show only', () => {
+    const sel = modeSelect(render([row()]))
+    expect(sel).toMatch(/<option value="exclude"[^>]*>hide<\/option>/)
+    expect(sel).toMatch(/<option value="include"[^>]*>show only<\/option>/)
+  })
+
+  it('a legacy row without mode shows hide', () => {
+    expect(modeSelect(render([row()]))).toMatch(/<option value="exclude" selected=""/)
+  })
+
+  it('a saved include row selects show only', () => {
+    expect(modeSelect(render([{ ...row(), mode: 'include' }]))).toMatch(
+      /<option value="include" selected=""/,
+    )
+  })
+
+  it('Mode is the first column', () => {
+    expect(render()).toMatch(/<th>Mode<\/th><th>Artefact<\/th>/)
+  })
+
+  it('newFilterRow defaults to exclude, name, * and disabled', () => {
+    const r = newFilterRow('part')
+    expect(r).toMatchObject({
+      kind: 'part',
+      matchField: 'name',
+      namePattern: '*',
+      enabled: false,
+    })
+    expect(r.mode ?? 'exclude').toBe('exclude')
+    expect(r.id).toMatch(/^vf-/)
+  })
+
+  it('the dialog is titled Filter artefacts in view', () => {
+    const html = render()
+    expect(html).toMatch(/aria-label="Filter artefacts in view"/)
+    expect(html).toMatch(/<h2>Filter artefacts in view<\/h2>/)
+  })
+
+  it('help text explains show only per kind', () => {
+    const html = render()
+    expect(html).toMatch(/show only/i)
+    expect(html).toMatch(/only limits the selected artefact kind/)
+    expect(html).toMatch(/not filtered by the row, but go with a hidden owner or end/)
+    expect(html).toMatch(/must match or contain a match/)
   })
 })
