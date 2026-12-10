@@ -33,6 +33,7 @@ describe('ActionNode handles', () => {
       'bottom:source:bottom',
       'top:target:top',
       'in-right:target:right',
+      'in-bottom:target:bottom',
     ])
   })
 
@@ -46,7 +47,9 @@ describe('ActionNode handles', () => {
       'out-right:source:right',
       'out-top:source:top',
     ])
+    expect(ids).toHaveLength(8)
     expect(ids[6]).toBe('in-right:target:right')
+    expect(ids[7]).toBe('in-bottom:target:bottom')
   })
 
   it('done has a right-side input after its other handles', () => {
@@ -58,6 +61,8 @@ describe('ActionNode handles', () => {
       'bottom:source:bottom',
     ])
     expect(ids[4]).toBe('in-right:target:right')
+    expect(ids[5]).toBe('in-bottom:target:bottom')
+    expect(ids).toHaveLength(6)
   })
 })
 
@@ -89,7 +94,7 @@ describe('ActionNode decision shape', () => {
   it('leaves its handles where React Flow puts them: the middle of each side', () => {
     const html = render({ isDecision: true })
     const tags = [...html.matchAll(/<div[^>]*data-handleid="[^"]+"[^>]*>/g)].map((m) => m[0])
-    expect(tags).toHaveLength(7)
+    expect(tags).toHaveLength(8)
     for (const tag of tags) expect(tag).not.toMatch(/style="[^"]*(top|left|right|bottom|transform)/)
   })
 })
