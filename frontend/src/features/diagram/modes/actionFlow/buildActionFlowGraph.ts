@@ -5,10 +5,11 @@ import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import type { RedrawDirection } from '../../layout/dependencyLayout'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
-import { feedbackEdgeIds, layoutFlow, routeFlowLoops, type FlowLayoutParams } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlow, routeFlowLoops, savedFlowDir, type FlowLayoutParams } from '../../layout/flowLayout'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { ActionNodeData } from './ActionNode'
 import { fixedActionNodeSize } from './actionNodeSize'
+import { flowHandleId, flowShape, loopSide } from './flowHandles'
 
 /**
  * Placement of a flow that has no layout of its own: the middle lane's centre
@@ -79,39 +80,6 @@ export function edgeLabel(succ: SemanticElement): string {
   return succ.name
 }
 
-/**
- * Direction of a saved layout: TD when the successions mostly run down, LR
- * when they mostly run right. The direction is not stored with the view, so
- * a top-down layout would otherwise reopen with left/right edge handles.
- * A loop edge is not counted: it runs against the flow. Null when some action
- * has no position. Only for the view's own layout: the
- * backend also sends project default positions for a view without one.
- */
-function savedFlowDir(
-  actions: SemanticElement[],
-  successions: SemanticElement[],
-  nodes: ViewPayload['visualization']['nodes'],
-  feedback: Set<string> = new Set(),
-): RedrawDirection | null {
-  if (!actions.length || actions.some((a) => !nodes[a.id])) return null
-  const center = (id: string) => {
-    const n = nodes[id]
-    return { x: n.x + (n.width || 0) / 2, y: n.y + (n.height || 0) / 2 }
-  }
-  let dx = 0
-  let dy = 0
-  for (const s of successions) {
-    if (feedback.has(s.id)) continue
-    if (!s.sourceId || !s.targetId || !nodes[s.sourceId] || !nodes[s.targetId]) continue
-    const a = center(s.sourceId)
-    const b = center(s.targetId)
-    dx += Math.abs(b.x - a.x)
-    dy += Math.abs(b.y - a.y)
-  }
-  if (dx === 0 && dy === 0) return null
-  return dy > dx ? 'TD' : 'LR'
-}
-
 export function buildActionFlowGraph(
   view: ViewPayload,
   viewMode: ViewMode,
@@ -158,7 +126,17 @@ export function buildActionFlowGraph(
   const feedback = feedbackEdgeIds(flowEdges, start?.id, edgeOrder)
 
   if (view.hasViewLayout) {
-    flowDir = savedFlowDir(actions, successions, visualization.nodes, feedback) ?? flowDir
+    // The direction is not stored with the view, so a top-down layout would
+    // otherwise reopen with left/right handles. Only the view's own layout
+    // counts: the backend also sends project default positions.
+    const saved = visualization.nodes
+    if (actions.length && actions.every((a) => saved[a.id])) {
+      const center = (id: string) => {
+        const n = saved[id]
+        return n ? { x: n.x + (n.width || 0) / 2, y: n.y + (n.height || 0) / 2 } : undefined
+      }
+      flowDir = savedFlowDir(center, flowEdges, feedback) ?? flowDir
+    }
   }
 
   const outs = new Map<string, SemanticElement[]>()
@@ -253,8 +231,22 @@ export function buildActionFlowGraph(
     })
     .filter((e): e is Edge => e !== null)
 
-  return {
-    nodes,
-    edges: routeFlowLoops(nodes, orientEdgeHandles(rawEdges, flowDir, nodes), feedback, flowDir),
-  }
+  // Sides saved by Redraw: Connections replace the handles chosen here. A loop
+  // saved on the loop side is still drawn as a loop; a line saved on any
+  // other side is a plain line.
+  const oriented = orientEdgeHandles(rawEdges, flowDir, nodes)
+  const shapeOf = new Map(nodes.map((n) => [n.id, flowShape(n.data as ActionNodeData)]))
+  const loop = loopSide(flowDir)
+  const keep = new Set<string>()
+  const placedEdges = oriented.map((e) => {
+    const saved = visualization.edges[e.id]
+    if (!saved?.sourceSide || !saved.targetSide) return e
+    if (feedback.has(e.id) && saved.sourceSide === loop && saved.targetSide === loop) return e
+    const sourceHandle = flowHandleId(shapeOf.get(e.source)!, 'source', saved.sourceSide)
+    const targetHandle = flowHandleId(shapeOf.get(e.target)!, 'target', saved.targetSide)
+    if (!sourceHandle || !targetHandle) return e
+    keep.add(e.id)
+    return { ...e, sourceHandle, targetHandle, data: { ...((e.data || {}) as Record<string, unknown>), savedSides: true } }
+  })
+  return { nodes, edges: routeFlowLoops(nodes, placedEdges, feedback, flowDir, keep) }
 }

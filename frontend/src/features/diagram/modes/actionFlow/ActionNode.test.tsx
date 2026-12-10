@@ -34,6 +34,17 @@ describe('ActionNode handles', () => {
       'top:target:top',
       'in-right:target:right',
       'in-bottom:target:bottom',
+      'out-top:source:top',
+      'out-left:source:left',
+    ])
+  })
+
+  it('start can leave on every side, the new sides last', () => {
+    expect(handles(render({ isStart: true }))).toEqual([
+      'out:source:right',
+      'bottom:source:bottom',
+      'out-top:source:top',
+      'out-left:source:left',
     ])
   })
 

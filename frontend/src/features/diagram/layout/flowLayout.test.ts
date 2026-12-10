@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { feedbackEdgeIds, layoutFlow, layoutFlowTopDown, LOOP_GAP, LOOP_STEP, routeFlowLoops } from './flowLayout'
+import { feedbackEdgeIds, layoutFlow, layoutFlowTopDown, LOOP_GAP, LOOP_STEP, routeFlowLoops, savedFlowDir } from './flowLayout'
 
 const e = (source: string, target: string, id = `${source}>${target}`): Edge => ({ id, source, target })
 
@@ -278,6 +278,18 @@ describe('routeFlowLoops', () => {
     expect(lr.find((x) => x.id === 'g>done')!.sourceHandle).toBe('out-right')
   })
 
+  it('leaves the edges it is told to keep as they are, loops and the branch beside a loop', () => {
+    const forward = withHandles({ ...e('g', 'done'), sourceHandle: 'no' }, 'out-right', 'top')
+    const nodes = [...tdNodes, at(node('done', 'done'), 70, 420)]
+    const edges = [...tdEdges, forward]
+    const kept = routeFlowLoops(nodes, edges, new Set(['g>a']), 'TD', new Set(['g>done']))
+    expect(kept.find((x) => x.id === 'g>done')).toEqual(forward)
+    expect(kept.find((x) => x.id === 'g>a')).toMatchObject({ targetHandle: 'in-right' })
+    // A kept loop edge is not a loop: no corridor, and the decision's other branch stays too.
+    const none = routeFlowLoops(nodes, edges, new Set(['g>a']), 'TD', new Set(['g>a', 'g>done']))
+    expect(none).toEqual(edges)
+  })
+
   it('TD: the corridor lies right of every node in the loop band, by LOOP_GAP', () => {
     const loop = routeFlowLoops(tdNodes, tdEdges, new Set(['g>a']), 'TD').find((x) => x.id === 'g>a')!
     const widest = Math.max(...tdNodes.map((n) => n.position.x + Number(n.style!.width)))
@@ -339,5 +351,30 @@ describe('routeFlowLoops', () => {
       'LR',
     )
     expect(Math.abs(offsetOf(lr.find((x) => x.id === 'c>a')!) - offsetOf(lr.find((x) => x.id === 'd>b')!))).toBeGreaterThanOrEqual(LOOP_STEP)
+  })
+})
+
+describe('savedFlowDir', () => {
+  const centers = (m: Record<string, [number, number]>) => (id: string) =>
+    m[id] ? { x: m[id][0], y: m[id][1] } : undefined
+
+  it('is TD when the edges mostly run down, LR when they mostly run right', () => {
+    const edges = [e('a', 'b'), e('b', 'c')]
+    expect(savedFlowDir(centers({ a: [0, 0], b: [10, 100], c: [0, 200] }), edges, new Set())).toBe('TD')
+    expect(savedFlowDir(centers({ a: [0, 0], b: [100, 10], c: [200, 0] }), edges, new Set())).toBe('LR')
+  })
+
+  it('does not count a loop edge, and is null when nothing runs anywhere', () => {
+    const pos = centers({ a: [0, 0], b: [0, 100] })
+    // The loop edge runs up the whole way, and would make this TD.
+    const loop = [e('a', 'b'), e('b', 'a', 'back')]
+    const wide = centers({ a: [0, 0], b: [100, 0] })
+    expect(savedFlowDir(centers({ a: [0, 0], b: [100, 50] }), [e('a', 'b'), e('c', 'a', 'back')], new Set(['back']))).toBe('LR')
+    expect(savedFlowDir(wide, loop, new Set(['a>b', 'back']))).toBeNull()
+    expect(savedFlowDir(pos, [], new Set())).toBeNull()
+  })
+
+  it('skips an edge with an end that has no position', () => {
+    expect(savedFlowDir(centers({ a: [0, 0] }), [e('a', 'b')], new Set())).toBeNull()
   })
 })

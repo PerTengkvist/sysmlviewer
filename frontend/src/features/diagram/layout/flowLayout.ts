@@ -241,14 +241,17 @@ function box(n: Node): { x: number; y: number; w: number; h: number } {
  * (leave and enter on the right side), LR below. The corridor lies outside
  * every node in the band the loop spans, as `pathOptions.offset` of the
  * smoothstep edge; nested loops step outwards. The one other branch of a
- * looping decision goes straight on. Other edges are returned as they are.
+ * looping decision goes straight on. Other edges are returned as they are,
+ * and so are the edges in `keep` (saved sides): a kept loop edge is no loop.
  */
 export function routeFlowLoops(
   nodes: Node[],
   edges: Edge[],
-  feedback: Set<string>,
+  feedbackIds: Set<string>,
   dir: FlowDirection,
+  keep: Set<string> = new Set(),
 ): Edge[] {
+  const feedback = keep.size ? new Set([...feedbackIds].filter((id) => !keep.has(id))) : feedbackIds
   if (!feedback.size) return edges
   const td = dir === 'TD'
   const byId = new Map(nodes.map((n) => [n.id, n]))
@@ -314,9 +317,33 @@ export function routeFlowLoops(
       } as Edge
     }
     // The layout keeps that branch in the decision's lane.
-    if (!feedback.has(e.id) && loopingDecisions.has(e.source) && forwardOut.get(e.source) === 1) {
+    if (!feedback.has(e.id) && !keep.has(e.id) && loopingDecisions.has(e.source) && forwardOut.get(e.source) === 1) {
       return { ...e, sourceHandle: td ? 'out-bottom' : 'out-right' }
     }
     return e
   })
+}
+
+/**
+ * Direction of a laid-out flow: TD when its edges mostly run down, LR when
+ * they mostly run right, from the centres of their ends. A loop edge runs
+ * against the flow and is not counted. Null when nothing runs anywhere.
+ */
+export function savedFlowDir(
+  center: (id: string) => { x: number; y: number } | undefined,
+  edges: Pick<Edge, 'id' | 'source' | 'target'>[],
+  feedback: Set<string>,
+): FlowDirection | null {
+  let dx = 0
+  let dy = 0
+  for (const e of edges) {
+    if (feedback.has(e.id)) continue
+    const a = center(e.source)
+    const b = center(e.target)
+    if (!a || !b) continue
+    dx += Math.abs(b.x - a.x)
+    dy += Math.abs(b.y - a.y)
+  }
+  if (dx === 0 && dy === 0) return null
+  return dy > dx ? 'TD' : 'LR'
 }

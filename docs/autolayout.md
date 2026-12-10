@@ -269,6 +269,39 @@ first position save in such a view (a drag, an arrow-key move, a resize) saves
 the position of every node, not only the moved one. Otherwise the others would
 fall back to the project's default positions on the next open.
 
+### Saved sides (Redraw: Connections)
+
+**Redraw: Connections** (action flow only) moves no node. It recomputes where
+each succession leaves and enters its steps from the geometry as it is now,
+and saves the result per view as `sourceSide` / `targetSide` of the
+succession in `views/<view>.json` (the same fields other views use for
+relations). The rules:
+
+- The direction (TD or LR) is read from the positions, not counting loop
+  edges. A loop edge takes the loop side at both ends (TD right, LR bottom) and
+  gets its corridor again, outside every node it spans.
+- Another line leaves on the side that faces its target (the dominant axis of
+  the vector between the centres; on a tie the flow direction) and enters on
+  the opposite side.
+- The branches of a decision never share a side: the branch that lies most in
+  line with a side keeps it, the others take the nearest free side. A loop out
+  of the decision has its side reserved.
+- A line whose end cannot take the side (nothing enters `start`, nothing
+  leaves `done`) keeps its handles and saves nothing.
+
+When a view is built, both saved sides of a succession that name a handle on
+both its ends replace the handles chosen by the layout; one side alone, or a
+side the shape lacks, is ignored. A loop saved on the loop side is still drawn
+as a loop, any other saved line is plain: no corridor, and the other branch of
+a looping decision keeps its saved side too. A view without saved sides is
+built as before. The button is undoable (undo restores the edge attachments
+and sends no node positions, so a view that has no layout of its own does not
+get one from an undo).
+
+**Redraw: TD** and **Redraw: LR** clear the saved sides of the successions that
+have them, since they would point the wrong way after a new layout. They
+save no sides.
+
 Loop edges are found for every cycle, also in steps `start` does not reach;
 `feedbackEdgeIds` without a model order follows the array order of the edges.
 

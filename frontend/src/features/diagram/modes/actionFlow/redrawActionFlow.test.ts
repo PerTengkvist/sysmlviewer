@@ -124,4 +124,42 @@ describe('redrawActionFlow', () => {
       })
     }
   })
+
+  it('clears the saved sides of the successions that have them, and only those', () => {
+    const { nodes, edges } = built()
+    const saved = {
+      [id('succ2')]: { artifactId: id('succ2'), sourceSide: 'right', targetSide: 'left' },
+      [id('succ3')]: { artifactId: id('succ3'), style: undefined },
+      [id('succ4')]: { artifactId: id('succ4'), sourceSide: 'top' },
+    } as ViewPayload['visualization']['edges']
+    const out = redrawActionFlow(nodes, edges, 'TD', saved)
+    expect(out.edgePatch).toEqual({
+      [id('succ2')]: { artifactId: id('succ2'), sourceSide: null, targetSide: null },
+      [id('succ4')]: { artifactId: id('succ4'), sourceSide: null, targetSide: null },
+    })
+  })
+
+  it('clears saved sides also for a succession that is not on the canvas (hidden by a filter)', () => {
+    const { nodes, edges } = built()
+    const hidden = id('hiddenByFilter')
+    const saved = {
+      [hidden]: { artifactId: hidden, sourceSide: 'left', targetSide: 'right' },
+    } as ViewPayload['visualization']['edges']
+    expect(redrawActionFlow(nodes, edges, 'TD', saved).edgePatch).toEqual({
+      [hidden]: { artifactId: hidden, sourceSide: null, targetSide: null },
+    })
+  })
+
+  it('has no edge patch when no sides are saved', () => {
+    const { nodes, edges } = built()
+    expect(redrawActionFlow(nodes, edges, 'TD').edgePatch).toEqual({})
+    expect(redrawActionFlow(nodes, edges, 'LR', {}).edgePatch).toEqual({})
+  })
+
+  it('draws the canonical handles again on lines that had other sides', () => {
+    const { nodes, edges } = built()
+    const custom = edges.map((e) => (e.id === id('succ2') ? { ...e, sourceHandle: 'out-left', targetHandle: 'in-right' } : e))
+    const out = redrawActionFlow(nodes, custom, 'TD', {})
+    expect(out.edges.find((e) => e.id === id('succ2'))).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'top' })
+  })
 })
