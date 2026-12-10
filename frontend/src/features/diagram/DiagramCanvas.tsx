@@ -133,6 +133,7 @@ import { buildStateGraph } from './modes/state/buildStateGraph'
 import { StateNode } from './modes/state/StateNode'
 import { buildActionFlowGraph } from './modes/actionFlow/buildActionFlowGraph'
 import { ActionNode } from './modes/actionFlow/ActionNode'
+import { redrawActionFlow } from './modes/actionFlow/redrawActionFlow'
 import { buildTreeGraph } from './modes/tree/buildTreeGraph'
 import { TreeDiagramNode } from './modes/tree/TreeNode'
 import { buildAllocationGraph } from './modes/allocation/buildAllocationGraph'
@@ -1904,6 +1905,16 @@ export function DiagramCanvas({
         return
       }
       setFlowDir(direction)
+      if (mode === 'actionFlow') {
+        // Loops get their own layers and a corridor; the other modes keep the
+        // dependency layers.
+        const redrawn = redrawActionFlow(nodes, edges, direction)
+        setNodes(redrawn.nodes)
+        setEdges(redrawn.edges)
+        onNodesMovedRef.current(redrawn.nodePatch)
+        setLayoutEpoch((n) => n + 1)
+        return
+      }
       const { positions } = layoutByDependency(nodes, edges, direction)
       const nextNodes = nodes.map((n) => {
         const p = positions[n.id]
