@@ -96,31 +96,65 @@ export type FlowLayoutOptions = {
   laneGap: number
 }
 
+export type FlowDirection = 'TD' | 'LR'
+
+export type FlowLayoutParams = {
+  dir: FlowDirection
+  /**
+   * TD: x of the middle lane's centre line and y of the first row's top.
+   * LR: y of the middle lane's centre line and x of the first column's left.
+   */
+  origin: { x: number; y: number }
+  /** Free space between two layers (rows in TD, columns in LR). */
+  layerGap: number
+  /** Free space between two lanes. */
+  laneGap: number
+  /** Position of each edge id in the model, for the choice of loop edges. */
+  order?: Map<string, number>
+}
+
 function size(n: Node): { width: number; height: number } {
   return { width: Number(n.style?.width) || 0, height: Number(n.style?.height) || 0 }
 }
 
 /**
  * Positions (top-left) of the flow's nodes; each node is centred on its
- * lane and its row. Rows are the dependency layers without the loop edges,
- * so everything that runs into done is above it.
+ * lane and its layer. Layers are the dependency layers without the loop
+ * edges, so everything that runs into done is before it. TD and LR are the
+ * same layers and lanes, transposed.
  */
-export function layoutFlowTopDown(
+export function layoutFlow(
   nodes: Node[],
   edges: Edge[],
   startId: string | undefined,
-  opts: FlowLayoutOptions,
+  opts: FlowLayoutParams,
 ): Record<string, { x: number; y: number }> {
   const ids = nodes.map((n) => n.id)
   const idSet = new Set(ids)
-  const feedback = feedbackEdgeIds(edges, startId)
-  const forward = edges.filter(
-    (e) => !feedback.has(e.id) && e.source !== e.target && idSet.has(e.source) && idSet.has(e.target),
-  )
+  const inFlow = edges.filter((e) => e.source !== e.target && idSet.has(e.source) && idSet.has(e.target))
+  const feedback = feedbackEdgeIds(inFlow, startId, opts.order)
+  const forward = inFlow.filter((e) => !feedback.has(e.id))
   const layers = dependencyLayers(ids, forward)
-  // Start leads its row (other sources are steps nothing runs into).
+  // Start leads its layer (other sources are steps nothing runs into).
   if (startId && layers[0]?.includes(startId)) {
     layers[0] = [startId, ...layers[0].filter((id) => id !== startId)]
+  }
+  // Done is a layer of its own, last.
+  const doneIds = new Set(
+    nodes.filter((n) => (n.data as { isDone?: boolean } | undefined)?.isDone).map((n) => n.id),
+  )
+  if (doneIds.size) {
+    const last = layers[layers.length - 1]
+    const onlyDone = !!last && last.every((id) => doneIds.has(id))
+    if (!onlyDone) {
+      const moved: string[] = []
+      for (let i = 0; i < layers.length; i++) {
+        layers[i] = layers[i].filter((id) => (doneIds.has(id) ? (moved.push(id), false) : true))
+      }
+      const kept = layers.filter((l) => l.length)
+      layers.length = 0
+      layers.push(...kept, moved)
+    }
   }
 
   const offset = laneOffsets(forward)
@@ -142,7 +176,7 @@ export function layoutFlowTopDown(
       return { id, value }
     })
     wanted.sort((a, b) => a.value - b.value || order.get(a.id)! - order.get(b.id)!)
-    // At least one lane apart; then centred on what the row wanted.
+    // At least one lane apart; then centred on what the layer wanted.
     const placed: number[] = []
     for (const w of wanted) {
       const prev = placed.length ? placed[placed.length - 1] : -Infinity
@@ -154,20 +188,38 @@ export function layoutFlowTopDown(
     wanted.forEach((w, i) => lane.set(w.id, placed[i] + shift))
   }
 
+  const td = opts.dir === 'TD'
   const sizes = new Map(nodes.map((n) => [n.id, size(n)]))
-  const laneWidth = Math.max(0, ...nodes.map((n) => sizes.get(n.id)!.width)) + opts.laneGap
+  // Along the flow a node's extent is its height in TD and its width in LR.
+  const along = (id: string) => (td ? sizes.get(id)!.height : sizes.get(id)!.width)
+  const across = (id: string) => (td ? sizes.get(id)!.width : sizes.get(id)!.height)
+  const laneSize = Math.max(0, ...ids.map(across)) + opts.laneGap
   const positions: Record<string, { x: number; y: number }> = {}
-  let y = opts.top
+  let cursor = td ? opts.origin.y : opts.origin.x
   for (const layer of layers) {
-    const rowH = Math.max(0, ...layer.map((id) => sizes.get(id)!.height))
+    const band = Math.max(0, ...layer.map(along))
     for (const id of layer) {
-      const { width, height } = sizes.get(id)!
-      positions[id] = {
-        x: opts.centerX + lane.get(id)! * laneWidth - width / 2,
-        y: y + (rowH - height) / 2,
-      }
+      const mid = (td ? opts.origin.x : opts.origin.y) + lane.get(id)! * laneSize
+      const a = cursor + (band - along(id)) / 2
+      const c = mid - across(id) / 2
+      positions[id] = td ? { x: c, y: a } : { x: a, y: c }
     }
-    y += rowH + opts.rowGap
+    cursor += band + opts.layerGap
   }
   return positions
+}
+
+/** Top-down layout of a flow; see layoutFlow. */
+export function layoutFlowTopDown(
+  nodes: Node[],
+  edges: Edge[],
+  startId: string | undefined,
+  opts: FlowLayoutOptions,
+): Record<string, { x: number; y: number }> {
+  return layoutFlow(nodes, edges, startId, {
+    dir: 'TD',
+    origin: { x: opts.centerX, y: opts.top },
+    layerGap: opts.rowGap,
+    laneGap: opts.laneGap,
+  })
 }
