@@ -129,3 +129,45 @@ def test_decide_with_children_is_not_grouped():
     second = _parse(out)
     assert {(s, t, g, e) for s, t, g, e in _edges(second) if g or e} == {
         ("P::A::d", "P::A::a", "g", False), ("P::A::d", "P::A::b", None, True)}, out
+
+
+# re-review notes
+def test_standalone_perform_of_an_existing_step_links_as_on_main():
+    r = _parse("action def A { first start; perform a; perform b; perform a; then done; }")
+    assert _succs(r) >= {("A::start", "A::a"), ("A::a", "A::b"), ("A::b", "A::a"),
+                         ("A::a", "A::done")}
+    r = _parse("action def A { action x; first start; then y; perform x; }")
+    assert ("A::y", "A::x") in _succs(r)
+
+
+def test_succession_else_needs_a_decide():
+    r = _parse("action def A { action a; succession s first a else then b; }")
+    assert r.warnings == ["line 1: 'else' without a preceding decide"]
+    assert "A::s" not in r.elements
+
+
+def test_guard_spacing_after_word_operators():
+    r = _parse("action def A { first start; then decide d; if (a and (b or c)) then x; }")
+    assert {e.guard for e in r.elements.values() if e.guard} == {"(a and (b or c))"}
+
+
+def test_serializer_writes_else_last():
+    first = _parse("package P { action def A { first start; then decide d; if g then a;"
+                   " if h then b; else c; } }")
+    d_succs = [e for e in first.elements.values() if e.kind == ArtifactKind.SUCCESSION
+               and e.is_else]
+    kids = first.elements["P::A"].children
+    kids.remove(d_succs[0].id)
+    kids.insert(0, d_succs[0].id)  # the else edge first in children
+    out = serialize_file(first.elements, "f1")
+    lines = [ln.strip() for ln in out.splitlines()]
+    at = lines.index("decide d;")
+    assert lines[at + 1:at + 4] == ["if g then a;", "if h then b;", "else c;"]
+
+
+def test_explicit_succession_after_an_anonymous_one_keeps_both():
+    r = _parse("action def A { first x then y; succession succ1 first a then b; }")
+    ids = {e.id: (e.source_id, e.target_id) for e in r.elements.values()
+           if e.kind == ArtifactKind.SUCCESSION}
+    assert ids["A::succ1"] == ("A::a", "A::b")
+    assert ("A::x", "A::y") in ids.values() and len(ids) == 2

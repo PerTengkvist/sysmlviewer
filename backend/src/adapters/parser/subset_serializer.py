@@ -499,7 +499,7 @@ def _emit_children(
             continue
         _emit_element(semantic, child, lines, indent)
         for branch in sorted(
-            branches.get(child.id, []), key=lambda b: el.children.index(b.id)
+            branches.get(child.id, []), key=lambda b: (b.is_else, el.children.index(b.id))
         ):
             tgt = semantic.get(branch.target_id or "")
             tgt_n = tgt.name if tgt else (branch.target_id or "?").split("::")[-1]

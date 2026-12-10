@@ -59,6 +59,9 @@ class _Scope:
     branch_ends: list[str] | None = None  # open if/else branch tips awaiting merge
     # fork or decide whose branches follow: each `then <ref>;` starts from it (B7)
     branch_from: str | None = None
+    # steps reached as a branch (`if`/`else`, or from a fork or decide) of the current group;
+    # a later standalone `perform x` declares such a step instead of linking it
+    branch_targets: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -262,9 +265,9 @@ class _ParserState:
     anonymous_messages: set[str] = field(default_factory=set)
     # Flow steps and control nodes written as declarations (not just referenced).
     declared_flow_ids: set[str] = field(default_factory=set)
-    # Guarded successions the parser numbered itself (`if g then x;`, `else x;`); one that an
-    # explicit `succession succN` later claims the id of is given another number.
-    anon_guarded: set[str] = field(default_factory=set)
+    # Successions the parser numbered itself; one that an explicit `succession succN` later
+    # claims the id of is given another number.
+    anon_succs: set[str] = field(default_factory=set)
 
     def current_parent(self) -> str | None:
         for scope in reversed(self.scopes):
@@ -839,7 +842,11 @@ class SubsetSysmlParser:
                     not parts
                     or cur in {")", "]", ",", ".", "::"}
                     or prev in {"(", "[", ".", "::", "!"}
-                    or (cur in {"(", "["} and (prev[-1:].isalnum() or prev[-1:] in {"_", ")"}))
+                    or (
+                        cur in {"(", "["}
+                        and prev not in {"and", "or", "not", "xor", "implies"}
+                        and (prev[-1:].isalnum() or prev[-1:] in {"_", ")"})
+                    )
                 )
                 parts.append(cur) if glued else parts.append(" " + cur)
                 prev = cur
@@ -873,8 +880,8 @@ class SubsetSysmlParser:
                 while state.qualify(succ_name) in state.elements:
                     succ_name = state.next_anon_name("succ")
             element_id = state.qualify(succ_name)
-            if anonymous and guard_or_else:
-                state.anon_guarded.add(element_id)
+            if anonymous:
+                state.anon_succs.add(element_id)
             el = SemanticElement(
                 id=element_id,
                 kind=ArtifactKind.SUCCESSION,
@@ -900,6 +907,7 @@ class SubsetSysmlParser:
                 scope.branch_from = None
             elif scope.branch_from:
                 add_flow_succession(scope.branch_from, target_name)
+                scope.branch_targets.add(target_name)
             elif scope.last_flow_step:
                 add_flow_succession(scope.last_flow_step, target_name)
             scope.last_flow_step = target_name
@@ -2053,6 +2061,7 @@ class SubsetSysmlParser:
                     scope.last_flow_step = name
                     scope.branch_ends = None
                     scope.branch_from = name if tok.value in BRANCHING_NODE_TYPES else None
+                    scope.branch_targets = set()
                 continue
 
             if tok.kind == "ident" and tok.value in {"if", "else"} and in_flow_scope():
@@ -2112,6 +2121,7 @@ class SubsetSysmlParser:
                     scope.branch_from, target, guard=guard_text, is_else=word == "else"
                 )
                 scope.last_flow_step = target
+                scope.branch_targets.add(target)
                 continue
 
             if tok.kind == "ident" and tok.value == "action":
@@ -2189,6 +2199,10 @@ class SubsetSysmlParser:
                 elif peek() and peek().value == "else":
                     take()
                     succ_else = True
+                if succ_else and not is_decide_name(source_name):
+                    state.warnings.append(f"line {line}: 'else' without a preceding decide")
+                    skip_until_semicolon_or_brace()
+                    continue
                 if not (peek() and peek().value == "then"):
                     state.warnings.append(
                         f"line {line}: succession expected 'then'"
@@ -2204,11 +2218,13 @@ class SubsetSysmlParser:
                     continue
                 if peek() and peek().value == ";":
                     take()
+                explicit_succ_name = succ_name
                 if not succ_name:
                     succ_name = state.next_anon_name("succ")
                     while state.qualify(succ_name) in state.elements:
                         succ_name = state.next_anon_name("succ")
                 parent = state.current_parent()
+                anonymous_succ = not explicit_succ_name
 
                 def resolve_action(name: str | None) -> str | None:
                     if not name:
@@ -2231,12 +2247,14 @@ class SubsetSysmlParser:
                     guard=succ_guard,
                     is_else=succ_else,
                 )
-                if element_id in state.anon_guarded and element_id in state.elements:
+                if anonymous_succ:
+                    state.anon_succs.add(element_id)
+                if element_id in state.anon_succs and element_id in state.elements:
                     # an explicit name claims the id of a numbered guarded succession
                     old = state.elements.pop(element_id)
                     if parent and element_id in state.elements[parent].children:
                         state.elements[parent].children.remove(element_id)
-                    state.anon_guarded.discard(element_id)
+                    state.anon_succs.discard(element_id)
                     new_name = state.next_anon_name("succ")
                     while state.qualify(new_name) in state.elements or (
                         state.qualify(new_name) == element_id
@@ -2245,7 +2263,7 @@ class SubsetSysmlParser:
                     old.id, old.name = state.qualify(new_name), new_name
                     state.elements[old.id] = old
                     state.add_child(parent, old.id)
-                    state.anon_guarded.add(old.id)
+                    state.anon_succs.add(old.id)
                 state.add_child(parent, element_id)
                 state.elements[element_id] = el
                 continue
@@ -2389,6 +2407,7 @@ class SubsetSysmlParser:
                     scope = current_scope()
                     if scope:
                         scope.branch_from = name if kind_word in BRANCHING_NODE_TYPES else None
+                        scope.branch_targets = set()
                     continue
 
                 # then perform [action] ref; | then action name; | then name;
@@ -2483,17 +2502,17 @@ class SubsetSysmlParser:
                 if scope and scope.kind in (ArtifactKind.PART, ArtifactKind.ACTOR):
                     add_perform_child(perform_ref, tok.line)
                     continue
-                referenced = state.qualify(target) in state.elements
                 step_id = ensure_flow_action(
                     target, type_ref=perform_ref, metadata_keywords=["perform"]
                 )
                 if not state.elements[step_id].type_ref:
                     state.elements[step_id].type_ref = perform_ref
                 state.perform_lines.setdefault(step_id, tok.line)
-                if scope and (scope.branch_from or referenced):
-                    # In a branch group, or naming a step an earlier statement already
-                    # reached (`else x;` ... `perform x { … } then j;`): the perform declares
-                    # the step, it does not link it from the previous node.
+                if scope and (scope.branch_from or target in scope.branch_targets):
+                    # In a branch group, or naming a step reached as a branch (`else x;` ...
+                    # `perform x { … } then j;`): the perform declares the step, it does not
+                    # link it from the previous node.
+                    scope.branch_targets.discard(target)
                     scope.last_flow_step = target
                     scope.branch_from = None
                     scope.branch_ends = None
