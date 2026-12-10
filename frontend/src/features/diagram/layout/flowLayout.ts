@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react'
-import { branchKind, dependencyLayers, isDecisionNode, nodeSize } from './dependencyLayout'
+import { branchKind, dependencyLayers, hasDiamondHandles, isDecisionNode, nodeSize } from './dependencyLayout'
 
 /**
  * Top-down layout of an activity flow: the dependency layers of Redraw TD
@@ -113,6 +113,12 @@ export type FlowLayoutParams = {
   order?: Map<string, number>
 }
 
+/** A fork or join, drawn as a bar. */
+function isBarNode(n: Node): boolean {
+  const kind = (n.data as { controlKind?: string } | undefined)?.controlKind
+  return kind === 'fork' || kind === 'join'
+}
+
 /**
  * Positions (top-left) of the flow's nodes; each node is centred on its
  * lane and its layer. Layers are the dependency layers without the loop
@@ -195,7 +201,9 @@ export function layoutFlow(
   // Along the flow a node's extent is its height in TD and its width in LR.
   const along = (id: string) => (td ? sizes.get(id)!.height : sizes.get(id)!.width)
   const across = (id: string) => (td ? sizes.get(id)!.width : sizes.get(id)!.height)
-  const laneSize = Math.max(0, ...ids.map(across)) + opts.laneGap
+  // A bar is stretched over its branches afterwards (stretchBars): its length sets no lane width.
+  const isBar = new Set(nodes.filter((n) => isBarNode(n)).map((n) => n.id))
+  const laneSize = Math.max(0, ...ids.filter((id) => !isBar.has(id)).map(across)) + opts.laneGap
   const positions: Record<string, { x: number; y: number }> = {}
   let cursor = td ? opts.origin.y : opts.origin.x
   for (const layer of layers) {
@@ -209,6 +217,62 @@ export function layoutFlow(
     cursor += band + opts.layerGap
   }
   return positions
+}
+
+/** A bar reaches this far beyond the midpoints of its outermost branches. */
+export const BAR_REACH = 40
+
+/** Place and size of a node. */
+export type NodeBox = { x: number; y: number; width: number; height: number }
+
+/**
+ * The bars (fork and join) of a laid-out flow, stretched across their branches: as long as
+ * the midpoints of the branches are apart, plus BAR_REACH, never shorter than they are, and
+ * centred on those midpoints. A fork's branches are the steps it leads to, a join's the steps
+ * that lead into it; a step on the wrong side of the bar (a loop) is not one. Only bars are
+ * returned. They are already drawn across `dir` (wide in TD, tall in LR) and keep their
+ * thickness and their place along the flow.
+ */
+export function stretchBars(
+  nodes: Node[],
+  edges: Edge[],
+  positions: Record<string, { x: number; y: number }>,
+  dir: FlowDirection,
+): Record<string, NodeBox> {
+  const td = dir === 'TD'
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const centreOf = (id: string) => {
+    const { width, height } = nodeSize(byId.get(id)!)
+    const p = positions[id]
+    return { x: p.x + width / 2, y: p.y + height / 2 }
+  }
+  const out: Record<string, NodeBox> = {}
+  for (const n of nodes) {
+    if (!isBarNode(n)) continue
+    const kind = (n.data as { controlKind?: string }).controlKind
+    const p = positions[n.id]
+    if (!p) continue
+    const size = nodeSize(n)
+    const barAlong = td ? centreOf(n.id).y : centreOf(n.id).x
+    const mids: number[] = []
+    for (const e of edges) {
+      const other = kind === 'fork' ? (e.source === n.id ? e.target : null) : e.target === n.id ? e.source : null
+      if (!other || !byId.has(other) || !positions[other]) continue
+      const c = centreOf(other)
+      const along = td ? c.y : c.x
+      if (kind === 'fork' ? along <= barAlong : along >= barAlong) continue
+      mids.push(td ? c.x : c.y)
+    }
+    const length = td ? size.width : size.height
+    const lo = Math.min(...mids)
+    const hi = Math.max(...mids)
+    const stretched = mids.length ? Math.max(length, hi - lo + BAR_REACH) : length
+    const middle = mids.length ? (lo + hi) / 2 : td ? p.x + size.width / 2 : p.y + size.height / 2
+    out[n.id] = td
+      ? { x: middle - stretched / 2, y: p.y, width: stretched, height: size.height }
+      : { x: p.x, y: middle - stretched / 2, width: size.width, height: stretched }
+  }
+  return out
 }
 
 /** Top-down layout of a flow; see layoutFlow. */
@@ -306,7 +370,8 @@ export function routeFlowLoops(
   }
   return edges.map((e) => {
     if (feedback.has(e.id) && loopOut.has(e.id)) {
-      const decision = isDecisionNode(byId.get(e.source))
+      // A merge has the decision's handles, not an action's.
+      const decision = hasDiamondHandles(byId.get(e.source))
       return {
         ...e,
         sourceHandle: td ? (decision ? 'out-right' : 'out') : decision ? 'out-bottom' : 'bottom',

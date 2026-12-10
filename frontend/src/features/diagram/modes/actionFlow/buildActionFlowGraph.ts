@@ -5,10 +5,11 @@ import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import type { RedrawDirection } from '../../layout/dependencyLayout'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
-import { feedbackEdgeIds, layoutFlow, routeFlowLoops, savedFlowDir, type FlowLayoutParams } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlow, routeFlowLoops, savedFlowDir, stretchBars, type FlowLayoutParams } from '../../layout/flowLayout'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { ActionNodeData } from './ActionNode'
-import { fixedActionNodeSize } from './actionNodeSize'
+import { fixedActionNodeSize, savedBarSpan } from './actionNodeSize'
+import { branchHints, controlKind, isAnonymousControl } from './controlNodes'
 import { flowHandleId, flowShape, loopSide } from './flowHandles'
 
 /**
@@ -117,13 +118,16 @@ export function buildActionFlowGraph(
     actions.find(isStartEl) ||
     actions.find((a) => !successions.some((s) => s.targetId === a.id))
   const actionIds = new Set(actions.map((a) => a.id))
+  const hints = branchHints(successions)
+  const branchHandle = (s: SemanticElement): 'yes' | 'no' | undefined => {
+    const label = edgeLabel(s)
+    return hints.get(s.id) ?? (label === 'YES' ? 'yes' : label === 'NO' ? 'no' : undefined)
+  }
   const flowEdges: Edge[] = successions
     .filter((s) => s.sourceId && s.targetId && actionIds.has(s.sourceId) && actionIds.has(s.targetId))
     .map((s) => {
-      const label = edgeLabel(s)
       // The branch hint the lanes are read from.
-      const sourceHandle = label === 'YES' ? 'yes' : label === 'NO' ? 'no' : undefined
-      return { id: s.id, source: s.sourceId!, target: s.targetId!, sourceHandle }
+      return { id: s.id, source: s.sourceId!, target: s.targetId!, sourceHandle: branchHandle(s) }
     })
   const edgeOrder = new Map(successions.map((s, i) => [s.id, i]))
   const feedback = feedbackEdgeIds(flowEdges, start?.id, edgeOrder)
@@ -155,22 +159,35 @@ export function buildActionFlowGraph(
     const startNode = isStartEl(act)
     const doneNode = isDoneEl(act)
     const outCount = (outs.get(act.id) || []).length
-    const decisionNode = !startNode && !doneNode && isDecisionEl(act, outCount)
+    const kind = startNode || doneNode ? null : controlKind(act)
+    // A control node is what its type says, however many successions leave it.
+    const decisionNode = !startNode && !doneNode && (kind ? kind === 'decide' : isDecisionEl(act, outCount))
     const performedBy =
-      startNode || doneNode || decisionNode ? undefined : performerNames(act.id)
+      startNode || doneNode || decisionNode || kind ? undefined : performerNames(act.id)
     const data: ActionNodeData = {
-      label: prettyLabel(act.name, decisionNode),
+      // An anonymous control node (`then fork;`) has no name to show.
+      label: kind && isAnonymousControl(act) ? '' : prettyLabel(act.name, decisionNode),
       artifactId: act.id,
       isStart: startNode,
       isDone: doneNode,
       isDecision: decisionNode,
+      ...(kind ? { controlKind: kind } : {}),
       flowDir,
       formatStyle: viz?.style,
       viewMode,
       ...(performedBy ? { performedBy } : {}),
     }
     // Start, done and decision keep their own size even if old viz exists.
-    const fixed = fixedActionNodeSize(data)
+    const fixed = fixedActionNodeSize({
+      isStart: startNode,
+      isDone: doneNode,
+      isDecision: decisionNode,
+      isBar: kind === 'fork' || kind === 'join',
+      isMerge: kind === 'merge',
+      flowDir,
+      // Only the length of a bar is read from the view's own layout.
+      span: savedBarSpan(view.hasViewLayout ? viz : undefined),
+    })
     const defaultW = 150
     const defaultH = 56 + (performedBy ? PERFORMER_ROW_H : 0)
     return {
@@ -195,9 +212,16 @@ export function buildActionFlowGraph(
   // project default positions know nothing of the flow). A step the saved
   // layout lacks is placed by the flow layout too.
   const placed = layoutFlow(nodes, flowEdges, start?.id, actionFlowLayoutParams(flowDir, edgeOrder))
+  // Bars the layout placed are stretched over their branches.
+  const stretched = stretchBars(nodes, flowEdges, placed, flowDir)
   for (const n of nodes) {
     const viz = view.hasViewLayout ? visualization.nodes[n.id] : undefined
     n.position = { x: viz?.x ?? placed[n.id].x, y: viz?.y ?? placed[n.id].y }
+    const bar = stretched[n.id]
+    if (bar && viz?.x === undefined) {
+      n.position = { x: bar.x, y: bar.y }
+      n.style = { ...n.style, width: bar.width, height: bar.height }
+    }
   }
 
   const idSet = new Set(nodes.map((n) => n.id))
@@ -212,7 +236,7 @@ export function buildActionFlowGraph(
         id: s.id,
         source: src,
         target: tgt,
-        sourceHandle: label === 'YES' ? 'yes' : label === 'NO' ? 'no' : 'out',
+        sourceHandle: branchHandle(s) ?? 'out',
         targetHandle: 'in',
         type: 'smoothstep',
         label: label || undefined,

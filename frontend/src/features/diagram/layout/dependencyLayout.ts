@@ -173,6 +173,12 @@ export function isDecisionNode(n: Node | undefined): boolean {
   return !!d?.isDecision
 }
 
+/** A node drawn as the diamond: a decision, or a merge, which has the same handles. */
+export function hasDiamondHandles(n: Node | undefined): boolean {
+  const d = n?.data as { isDecision?: boolean; controlKind?: string } | undefined
+  return !!d?.isDecision || d?.controlKind === 'merge'
+}
+
 export function branchKind(e: Edge): 'yes' | 'no' | null {
   const label = typeof e.label === 'string' ? e.label.toUpperCase() : ''
   if (label === 'YES') return 'yes'
@@ -212,8 +218,8 @@ export function orientEdgeHandles(
       return { ...e, data }
     }
 
-    const fromDecision = isDecisionNode(src)
-    const toDecision = isDecisionNode(tgt)
+    const fromDecision = hasDiamondHandles(src)
+    const toDecision = hasDiamondHandles(tgt)
     const branch = branchKind(e)
 
     if (direction === 'TD') {
