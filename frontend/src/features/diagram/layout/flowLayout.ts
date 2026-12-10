@@ -241,14 +241,17 @@ function box(n: Node): { x: number; y: number; w: number; h: number } {
  * (leave and enter on the right side), LR below. The corridor lies outside
  * every node in the band the loop spans, as `pathOptions.offset` of the
  * smoothstep edge; nested loops step outwards. The one other branch of a
- * looping decision goes straight on. Other edges are returned as they are.
+ * looping decision goes straight on. Other edges are returned as they are,
+ * and so are the edges in `keep` (saved sides): a kept loop edge is no loop.
  */
 export function routeFlowLoops(
   nodes: Node[],
   edges: Edge[],
-  feedback: Set<string>,
+  feedbackIds: Set<string>,
   dir: FlowDirection,
+  keep: Set<string> = new Set(),
 ): Edge[] {
+  const feedback = keep.size ? new Set([...feedbackIds].filter((id) => !keep.has(id))) : feedbackIds
   if (!feedback.size) return edges
   const td = dir === 'TD'
   const byId = new Map(nodes.map((n) => [n.id, n]))
@@ -314,7 +317,7 @@ export function routeFlowLoops(
       } as Edge
     }
     // The layout keeps that branch in the decision's lane.
-    if (!feedback.has(e.id) && loopingDecisions.has(e.source) && forwardOut.get(e.source) === 1) {
+    if (!feedback.has(e.id) && !keep.has(e.id) && loopingDecisions.has(e.source) && forwardOut.get(e.source) === 1) {
       return { ...e, sourceHandle: td ? 'out-bottom' : 'out-right' }
     }
     return e

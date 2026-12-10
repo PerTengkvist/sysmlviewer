@@ -278,6 +278,18 @@ describe('routeFlowLoops', () => {
     expect(lr.find((x) => x.id === 'g>done')!.sourceHandle).toBe('out-right')
   })
 
+  it('leaves the edges it is told to keep as they are, loops and the branch beside a loop', () => {
+    const forward = withHandles({ ...e('g', 'done'), sourceHandle: 'no' }, 'out-right', 'top')
+    const nodes = [...tdNodes, at(node('done', 'done'), 70, 420)]
+    const edges = [...tdEdges, forward]
+    const kept = routeFlowLoops(nodes, edges, new Set(['g>a']), 'TD', new Set(['g>done']))
+    expect(kept.find((x) => x.id === 'g>done')).toEqual(forward)
+    expect(kept.find((x) => x.id === 'g>a')).toMatchObject({ targetHandle: 'in-right' })
+    // A kept loop edge is not a loop: no corridor, and the decision's other branch stays too.
+    const none = routeFlowLoops(nodes, edges, new Set(['g>a']), 'TD', new Set(['g>a', 'g>done']))
+    expect(none).toEqual(edges)
+  })
+
   it('TD: the corridor lies right of every node in the loop band, by LOOP_GAP', () => {
     const loop = routeFlowLoops(tdNodes, tdEdges, new Set(['g>a']), 'TD').find((x) => x.id === 'g>a')!
     const widest = Math.max(...tdNodes.map((n) => n.position.x + Number(n.style!.width)))
