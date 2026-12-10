@@ -4,7 +4,7 @@ import type { RealizationLaneMode, UseCaseRealizationLayout, ViewPayload } from 
 import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
-import { layoutFlowTopDown } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlowTopDown, routeFlowLoops } from '../../layout/flowLayout'
 import type { ActionNodeData } from '../actionFlow/ActionNode'
 import { fixedActionNodeSize } from '../actionFlow/actionNodeSize'
 import { orderAfterDrop, resolveLifelineOrder } from '../sequence/sequenceLayout'
@@ -218,7 +218,7 @@ export function buildUseCaseRealizationGraph(opts: UseCaseRealizationGraphOpts):
     } as Edge
   })
   const startId = flow.nodes.find((n) => n.kind === 'start')?.id
-  const edges = orientEdgeHandles(rawEdges, 'TD', flowNodes)
+  let edges = orientEdgeHandles(rawEdges, 'TD', flowNodes)
 
   // Lane geometry.
   const hasGroups = flow.lanes.some((l) => l.group)
@@ -251,6 +251,8 @@ export function buildUseCaseRealizationGraph(opts: UseCaseRealizationGraphOpts):
     bottom = Math.max(bottom, rows[n.id].y + height)
   }
   const laneH = bottom + LANE_BOTTOM_PAD - laneY
+  // Loops return on the right, past a lane to the right if need be.
+  edges = routeFlowLoops(flowNodes, edges, feedbackEdgeIds(edges, startId), 'TD')
 
   const laneNodes: Node[] = order.map((id) => {
     const l = laneOf.get(id) as RealizationLane
