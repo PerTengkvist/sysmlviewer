@@ -2,8 +2,9 @@ import type { Edge, Node } from '@xyflow/react'
 import type { VisualizationEdge, VisualizationNode } from '../../../../api'
 import type { RedrawDirection } from '../../layout/dependencyLayout'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
-import { feedbackEdgeIds, layoutFlow, routeFlowLoops } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlow, routeFlowLoops, stretchBars } from '../../layout/flowLayout'
 import { nodeExtentSize } from '../../resizeSync'
+import { fixedActionNodeSize } from './actionNodeSize'
 import { actionFlowLayoutParams } from './buildActionFlowGraph'
 import { withoutLoopRouting } from './redrawFlowConnections'
 
@@ -22,6 +23,18 @@ export function flowStartId(nodes: Node[], edges: Edge[]): string | undefined {
  * The edges are in model order. The sides saved by Redraw: Connections are
  * cleared (`edgePatch`).
  */
+/** A bar across `dir` at its shortest: it is stretched over its branches after the layout. */
+function shortBars(nodes: Node[], dir: RedrawDirection): Node[] {
+  return nodes.map((n) => {
+    const kind = (n.data as { controlKind?: string }).controlKind
+    if (kind !== 'fork' && kind !== 'join') return n
+    const size = fixedActionNodeSize({ isBar: true, flowDir: dir })!
+    // The measured size (`width`, `height`) outranks the style: leave neither behind.
+    const { width: _w, height: _h, measured: _m, ...rest } = n
+    return { ...rest, style: { ...n.style, ...size } } as Node
+  })
+}
+
 export function redrawActionFlow(
   nodes: Node[],
   edges: Edge[],
@@ -37,10 +50,13 @@ export function redrawActionFlow(
   // What an earlier routing left on the edges is recomputed.
   const plain = withoutLoopRouting(edges)
   const order = new Map(edges.map((e, i) => [e.id, i]))
-  const positions = layoutFlow(nodes, plain, startId, actionFlowLayoutParams(dir, order))
-  const placed = nodes.map((n) => ({
+  const sized = shortBars(nodes, dir)
+  const positions = layoutFlow(sized, plain, startId, actionFlowLayoutParams(dir, order))
+  const bars = stretchBars(sized, plain, positions, dir)
+  const placed = sized.map((n) => ({
     ...n,
-    position: positions[n.id] ?? n.position,
+    position: bars[n.id] ? { x: bars[n.id].x, y: bars[n.id].y } : (positions[n.id] ?? n.position),
+    ...(bars[n.id] ? { style: { ...n.style, width: bars[n.id].width, height: bars[n.id].height } } : {}),
     data: { ...(n.data as object), flowDir: dir },
   }))
   const feedback = feedbackEdgeIds(plain, startId, order)
