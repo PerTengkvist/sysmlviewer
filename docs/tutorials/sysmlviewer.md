@@ -166,8 +166,8 @@ The toolbar above the diagram depends on the diagram type. Buttons with only an 
 | Distribute icons | Distribute selected elements horizontally / vertically (even center spacing) | Spaces three or more selected elements evenly. With two or more ports selected: *Distribute selected ports …* | Interconnection, Structure and Use case, with three or more elements (or two ports) selected |
 | Jumper icon | Update jumpers | Recomputes the small arcs where connections cross | Interconnection and Structure, when **Show jumpers** is on |
 | Align icons | Align selected to first selected (horizontal = same Y / vertical = same X) | Aligns the selection to the element you selected first. With one direct connection selected: *Align target port to source port X / Y* | Interconnection, Structure and Use case, with two or more elements selected |
-| **Redraw: TD** | Redraw top-down | Lays out the diagram again from top to bottom | Sequence, State, Action flow, Tree and Use case |
-| **Redraw: LR** | Redraw left-right | Lays it out again from left to right | Sequence, State, Action flow, Tree and Use case |
+| **Redraw: TD** | Redraw top-down | Lays out the diagram again from top to bottom (action flows return loops on the right) | Sequence, State, Action flow, Tree and Use case |
+| **Redraw: LR** | Redraw left-right | Lays it out again from left to right (action flows return loops below) | Sequence, State, Action flow, Tree and Use case |
 | **Redraw: Relations** | Recompute facing anchors for include, extend, and actor associations (does not move nodes) | Draws the use case relations again | Use case |
 | **Flat** / **Hierarchical** | | Switches the requirements table between a flat list and a tree | Requirements table |
 
@@ -252,7 +252,7 @@ Ports in structure diagrams are not connection handles. They are elements of the
 ## Redraw and AutoLayout
 
 - **Redraw: Connections** and **Redraw: Relations** route lines again without moving any part.
-- **Redraw: TD** and **Redraw: LR** lay out sequence, state, action flow, tree and use case diagrams again, top-down or left-right.
+- **Redraw: TD** and **Redraw: LR** lay out sequence, state, action flow, tree and use case diagrams again, top-down or left-right. In an action flow, a loop goes back in a lane beside the flow: on the right in top-down, below in left-right.
 - **AutoLayout** places the parts and ports of an interconnection or structure diagram and then routes the connections. The dialog has a **Simple** and an **Advanced** mode:
   - **Place by**: which edges keep elements close together: **Connections**, **Bindings** and **Relations**. Choose Relations for requirement and traceability diagrams.
   - **Port placement**: *Inputs left, outputs right* (ports ending in `In` on the left, `Out` on the right) or one of the *Optimized placement* modes.

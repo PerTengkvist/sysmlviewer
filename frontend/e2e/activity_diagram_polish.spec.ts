@@ -49,7 +49,7 @@ function expectHandlesAtTips(g: Awaited<ReturnType<typeof decisionGeometry>>) {
     left: [-g.w / 2, 0],
     right: [g.w / 2, 0],
   }
-  expect(g.handles).toHaveLength(7)
+  expect(g.handles).toHaveLength(8)
   for (const h of g.handles) {
     const side = h.id.split('-').pop()!
     const [x, y] = tip[side]

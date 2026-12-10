@@ -102,7 +102,24 @@ describe('rows', () => {
     const y = (id: string) => byId(g.nodes, id).position.y
     expect(y(step('pressStart'))).toBeLessThan(y(fstep('checkKeyInCabin')))
     expect(y(fstep('releaseImmobilizer'))).toBeLessThan(y(step('done')))
-    expect(g.edges.find((e) => e.id.endsWith('again'))).toBeDefined()
+    const again = g.edges.find((e) => e.id.endsWith('again'))!
+    expect(again).toMatchObject({ sourceHandle: 'out', targetHandle: 'in-right' })
+    expect((again.data as { feedback?: boolean }).feedback).toBe(true)
+    // The corridor lies right of every node in the band the loop spans.
+    const flowNodes = g.nodes.filter((n) => n.type === 'action')
+    const head = byId(g.nodes, again.target)
+    const tail = byId(g.nodes, again.source)
+    const inBand = flowNodes.filter(
+      (n) => n.position.y + Number(n.style?.height) > head.position.y && n.position.y < tail.position.y + Number(tail.style?.height),
+    )
+    const right = Math.max(...inBand.map((n) => n.position.x + Number(n.style?.width)))
+    const sx = tail.position.x + Number(tail.style?.width)
+    const tx = head.position.x + Number(head.style?.width)
+    const offset = (again as { pathOptions?: { offset: number } }).pathOptions!.offset
+    expect(Math.max(sx, tx) + offset).toBeGreaterThanOrEqual(right + 24)
+    // The other edges are drawn as before.
+    const other = g.edges.find((e) => e !== again)!
+    expect(other).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'top' })
   })
 
   it('never lets two nodes of one lane overlap, also when the flow branches', () => {
