@@ -39,7 +39,12 @@ def test_inventory_examples():
     car = {w for rel, _, w in found if rel.startswith("electric_car/")}
     diagrams = {w for rel, _, w in found if rel.startswith("diagrams/")}
     assert car == {"enum", "metadata"}
-    assert diagrams == {"in", "out", "item", "metadata"}
+    # `join`, `if` and `else` start statements of control_nodes.sysml, which the parser reads
+    # since control-nodes step 10 (it has no warnings); the others are what the parser skips.
+    assert diagrams == {"in", "out", "item", "metadata", "join", "if", "else"}
+    assert {rel for rel, _, w in found if w in {"join", "if", "else"}} == {
+        "diagrams/control_nodes.sysml"
+    }
     words = _by_word(found)
     assert sorted(words["in"]) == [("diagrams/hbox.sysml", 3), ("diagrams/vehicle2.sysml", 15),
                                    ("diagrams/vehicle2.sysml", 18), ("diagrams/vehicle2.sysml", 19)]
@@ -62,10 +67,10 @@ def test_inventory_tutorials():
     for path in sorted((ROOT / "docs" / "tutorials").glob("*.md")):
         for block in re.findall(r"```sysml\n(.*?)```", path.read_text(), re.S):
             found += [(path.name, line, word) for line, word in _unsupported(block)]
-    # Lines are within the sysml block. In use-cases-and-scenarios.md the `Operate` block has
-    # `in` inside `perform x { in a = b; }` (a block the parser skips whole, so they are
-    # silent) and an `else` that the parser warns about; `chargeSequence` has `if`, `else`
-    # and `merge`, which the parser warns about.
+    # Lines are within the sysml block. The inventory is lexical: `if`, `else` and `merge`
+    # are what the parser reads as decide branches and merge nodes since control-nodes
+    # steps 8-10 (the tutorial blocks parse without warnings), and `in` is inside
+    # `perform x { in a = b; }`, a block the parser skips whole.
     assert sorted(found) == [
         ("cheatsheet.md", 1, "metadata"),
         ("fmea.md", 4, "enum"),
@@ -76,9 +81,11 @@ def test_inventory_tutorials():
         ("use-cases-and-scenarios.md", 1, "metadata"),
         ("use-cases-and-scenarios.md", 5, "if"),
         ("use-cases-and-scenarios.md", 6, "else"),
-        ("use-cases-and-scenarios.md", 7, "merge"),
-        ("use-cases-and-scenarios.md", 17, "in"),
-        ("use-cases-and-scenarios.md", 18, "in"),
-        ("use-cases-and-scenarios.md", 19, "else"),
-        ("use-cases-and-scenarios.md", 19, "in"),
+        ("use-cases-and-scenarios.md", 9, "merge"),
+        ("use-cases-and-scenarios.md", 29, "in"),
+        ("use-cases-and-scenarios.md", 31, "if"),
+        ("use-cases-and-scenarios.md", 32, "else"),
+        ("use-cases-and-scenarios.md", 33, "in"),
+        ("use-cases-and-scenarios.md", 34, "in"),
+        ("use-cases-and-scenarios.md", 35, "merge"),
     ]

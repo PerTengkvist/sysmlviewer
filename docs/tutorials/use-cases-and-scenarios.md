@@ -38,6 +38,18 @@ case scenarioA : CaseScenario {
   then done;
 }
 
+case scenarioC : CaseScenario {
+  first start;
+  then action doC;
+  then done;
+}
+
+case scenarioD : CaseScenario {
+  first start;
+  then action doD;
+  then done;
+}
+
 use case def Operate {
   subject mySubject : System;
   objective {
@@ -45,8 +57,12 @@ use case def Operate {
   }
   first start;
   then perform scenarioA { in system = mySubject; }
-  then if chooseC then { perform scenarioC { in system = mySubject; } }
-       else { perform scenarioD { in system = mySubject; } }
+  then decide chooseC;
+    if useC then scenarioC;
+    else scenarioD;
+  perform scenarioC { in system = mySubject; } then rejoin;
+  perform scenarioD { in system = mySubject; } then rejoin;
+  merge rejoin;
   then done;
 }
 ```
@@ -68,10 +84,14 @@ action chargeSequence {
   then decide ready;
     if ok then charge;
     else abort;
-  merge after;
+  first charge then rejoin;
+  first abort then rejoin;
+  merge rejoin;
   then done;
 }
 ```
+
+After a `decide` or a `fork`, each `then x;` is a branch from that node. Close the branches with `first a then j;` (or `action a; then j;`): `then a;` with a bare name only names `a`, so `then join j;` right after it would branch from the fork too.
 
 Call it from a use case with `then perform chargeSequence;`. In the viewer it opens as a separate diagram.
 

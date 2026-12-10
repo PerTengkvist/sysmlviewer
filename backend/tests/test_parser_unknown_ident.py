@@ -24,9 +24,10 @@ def test_expression_word_in_member_position_warns():
 
 
 def test_leftover_after_partial_statement_warns():
-    # `then action x : T { }` reads only the name; the rest is a leftover (phase 2 reads it)
-    r = _parse("action def A { first start; then action x : T { } }")
-    assert r.warnings == ["line 1: unexpected 'T'; rest of statement skipped"]
+    # `then action x : T { }` is read in full since control-nodes step 10; a statement
+    # that stops half way still leaves its rest behind
+    r = _parse("action def T; action def A { first start; then action x : T default 5; }")
+    assert r.warnings == ["line 1: unexpected 'default'; rest of statement skipped"]
 
 
 def test_leftover_wording_after_partly_read_statement():

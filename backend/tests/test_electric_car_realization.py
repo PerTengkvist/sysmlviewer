@@ -21,6 +21,7 @@ from helpers import api_url
 from adapters.api.app import create_app
 from adapters.api.static_paths import resolve_repo_root
 from adapters.parser.subset_parser import SubsetSysmlParser
+from domain.control_nodes import NON_STEP_TYPES
 from domain.models import ArtifactKind, SysmlFile
 from domain.perform import resolve_performers
 from domain.realization import derive_realization
@@ -324,7 +325,7 @@ def test_every_function_step_realizes_a_use_case_step(elements, real, flow):
     steps = [
         c for c in elements[flow].children
         if elements[c].kind == ArtifactKind.ACTION
-        and (elements[c].type_ref or "") not in {"start", "done", "decide", "decision", "condition"}
+        and (elements[c].type_ref or "") not in NON_STEP_TYPES
     ]
     assert len(steps) >= 2
     assert [s for s in steps if s not in sources] == []

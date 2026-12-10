@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from domain.control_nodes import CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
+from domain.control_nodes import BRANCHING_NODE_TYPES, CONTROL_NODE_TYPES, DECISION_SYNONYMS, MARKERS
 from domain.models import ArtifactKind, SemanticElement
 from domain.name_resolution import ImportSpec, NameResolver, is_perform_stub
 from domain.occurrence import MATERIALIZED, FeatureIndex, in_occurrence, resolve_message_end
@@ -57,6 +57,11 @@ class _Scope:
     brace_depth: int = 0
     last_flow_step: str | None = None  # unqualified name of last flow occurrence
     branch_ends: list[str] | None = None  # open if/else branch tips awaiting merge
+    # fork or decide whose branches follow: each `then <ref>;` starts from it (B7)
+    branch_from: str | None = None
+    # steps reached as a branch (`if`/`else`, or from a fork or decide) of the current group;
+    # a later standalone `perform x` declares such a step instead of linking it
+    branch_targets: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -258,6 +263,11 @@ class _ParserState:
     materialized_ids: set[str] = field(default_factory=set)
     # Messages declared without a name (numbered by the parser).
     anonymous_messages: set[str] = field(default_factory=set)
+    # Flow steps and control nodes written as declarations (not just referenced).
+    declared_flow_ids: set[str] = field(default_factory=set)
+    # Successions the parser numbered itself; one that an explicit `succession succN` later
+    # claims the id of is given another number.
+    anon_succs: set[str] = field(default_factory=set)
 
     def current_parent(self) -> str | None:
         for scope in reversed(self.scopes):
@@ -773,13 +783,89 @@ class SubsetSysmlParser:
                         existing.metadata_keywords.append(kw)
             return element_id
 
+        def in_flow_scope() -> bool:
+            scope = current_scope()
+            return bool(
+                scope
+                and scope.kind in (ArtifactKind.ACTION, ArtifactKind.USE_CASE, ArtifactKind.CASE)
+            )
+
+        def declare_control_node(kind: str, name: str | None, line: int) -> str:
+            """`fork f;` / `then merge;`: a control node, anonymous ones numbered per owner."""
+            if name is None:
+                name = state.next_anon_name(kind)
+            element_id = state.qualify(name)
+            existing = state.elements.get(element_id)
+            if existing is None:
+                ensure_flow_action(name, type_ref=kind)
+            elif element_id in state.declared_flow_ids or existing.type_ref not in (None, kind):
+                state.warnings.append(
+                    f"line {line}: '{name}' is already declared in '{state.current_parent()}'"
+                )
+                return name
+            else:  # referenced before this declaration
+                existing.type_ref = kind
+            state.declared_flow_ids.add(element_id)
+            return name
+
+        def read_control_node_name(kind: str, line: int) -> tuple[str | None, bool]:
+            """The name after `fork`, `then merge` ...: (name, False), or (None, True) when the
+            name is a keyword (warned; the caller skips the statement)."""
+            nxt = peek()
+            if nxt and nxt.kind in {"ident", "string"}:
+                name = expect_ident()
+                if reserved_flow_name(kind, name, line, was_quoted()):
+                    return None, True
+                return name, False
+            return None, False
+
+        def read_expression(stops: set[str]) -> str:
+            """Text of an expression up to a stop word, `;` or a brace, whitespace normalised."""
+            # Note: the tokenizer reads `-1` as a number, so `x-1` comes out as `x -1`.
+            parts: list[str] = []
+            prev = ""
+            depth = 0
+            while peek():
+                if peek().kind == "block_comment":
+                    take()
+                    continue
+                cur = peek().value
+                if cur in {";", "{", "}"} or (cur in stops and depth == 0):
+                    break
+                take()
+                depth += (cur == "(") - (cur == ")" and depth > 0)
+                if cur == "=" and prev in {">", "<", "=", "!"} and parts:
+                    parts[-1] += "="  # >=, <=, == and !=
+                    prev = parts[-1]
+                    continue
+                glued = (
+                    not parts
+                    or cur in {")", "]", ",", ".", "::"}
+                    or prev in {"(", "[", ".", "::", "!"}
+                    or (
+                        cur in {"(", "["}
+                        and prev not in {"and", "or", "not", "xor", "implies"}
+                        and (prev[-1:].isalnum() or prev[-1:] in {"_", ")"})
+                    )
+                )
+                parts.append(cur) if glued else parts.append(" " + cur)
+                prev = cur
+            return "".join(parts).strip()
+
+        def is_decide_name(name: str | None) -> bool:
+            el = state.elements.get(state.qualify(name)) if name else None
+            return bool(el and el.type_ref == "decide")
+
         def add_flow_succession(
             source_name: str,
             target_name: str,
             *,
             succ_name: str | None = None,
+            guard: str | None = None,
+            is_else: bool = False,
         ) -> None:
             parent = state.current_parent()
+            guard_or_else = bool(guard) or is_else
 
             def resolve_step(name: str) -> str:
                 if parent:
@@ -788,9 +874,14 @@ class SubsetSysmlParser:
                         return cand
                 return resolve_local_ref(name)
 
+            anonymous = not succ_name
             if not succ_name:
                 succ_name = state.next_anon_name("succ")
+                while state.qualify(succ_name) in state.elements:
+                    succ_name = state.next_anon_name("succ")
             element_id = state.qualify(succ_name)
+            if anonymous:
+                state.anon_succs.add(element_id)
             el = SemanticElement(
                 id=element_id,
                 kind=ArtifactKind.SUCCESSION,
@@ -799,6 +890,8 @@ class SubsetSysmlParser:
                 source_id=resolve_step(source_name),
                 target_id=resolve_step(target_name),
                 file_id=file_id,
+                guard=guard or None,
+                is_else=is_else,
             )
             state.add_child(parent, element_id)
             state.elements[element_id] = el
@@ -811,6 +904,10 @@ class SubsetSysmlParser:
                 for end in scope.branch_ends:
                     add_flow_succession(end, target_name)
                 scope.branch_ends = None
+                scope.branch_from = None
+            elif scope.branch_from:
+                add_flow_succession(scope.branch_from, target_name)
+                scope.branch_targets.add(target_name)
             elif scope.last_flow_step:
                 add_flow_succession(scope.last_flow_step, target_name)
             scope.last_flow_step = target_name
@@ -1943,6 +2040,90 @@ class SubsetSysmlParser:
                 state.elements[element_id] = el
                 continue
 
+            if (
+                tok.kind == "ident"
+                and tok.value in CONTROL_NODE_TYPES
+                and in_flow_scope()
+            ):
+                # fork f; join j; merge m; decide d; (also anonymous)
+                take()
+                node_name, bad = read_control_node_name(tok.value, tok.line)
+                if bad:
+                    skip_until_semicolon_or_brace()
+                    continue
+                name = declare_control_node(tok.value, node_name, tok.line)
+                if peek() and peek().value == "{":
+                    skip_until_semicolon_or_brace()
+                elif peek() and peek().value == ";":
+                    take()
+                scope = current_scope()
+                if scope:
+                    scope.last_flow_step = name
+                    scope.branch_ends = None
+                    scope.branch_from = name if tok.value in BRANCHING_NODE_TYPES else None
+                    scope.branch_targets = set()
+                continue
+
+            if tok.kind == "ident" and tok.value in {"if", "else"} and in_flow_scope():
+                # decide branches: `if g then x;` and `else x;`
+                take()
+                word = tok.value
+                scope = current_scope()
+                if not (scope and is_decide_name(scope.branch_from)):
+                    state.warnings.append(f"line {tok.line}: '{word}' without a preceding decide")
+                    skip_until_semicolon_or_brace()
+                    continue
+                guard_text: str | None = None
+                if word == "if":
+                    guard_text = read_expression({"then"})
+                if peek() and peek().value in {"{", "if"}:
+                    state.warnings.append(
+                        f"line {tok.line}: '{word}' with an action body is not supported"
+                    )
+                    skip_until_semicolon_or_brace()
+                    continue
+                if word == "if":
+                    if not (peek() and peek().value == "then") or not guard_text:
+                        state.warnings.append(f"line {tok.line}: if expected a guard and 'then'")
+                        skip_until_semicolon_or_brace()
+                        continue
+                    take()
+                branch_perform: str | None = None
+                if peek() and peek().value == "perform":
+                    take()
+                    if peek() and peek().value == "action":
+                        take()
+                    branch_perform = expect_feature_ref()
+                    target = ref_leaf(branch_perform) if branch_perform else None
+                else:
+                    if peek() and peek().value == "action":
+                        take()
+                    target = expect_ident()
+                if not target or reserved_flow_name("then", target, tok.line, was_quoted()):
+                    if not target:
+                        state.warnings.append(f"line {tok.line}: '{word}' without a target")
+                    skip_until_semicolon_or_brace()
+                    continue
+                if peek() and peek().value == "{":
+                    skip_until_semicolon_or_brace()
+                elif peek() and peek().value == ";":
+                    take()
+                if branch_perform:
+                    step_id = ensure_flow_action(
+                        target, type_ref=branch_perform, metadata_keywords=["perform"]
+                    )
+                    state.perform_lines.setdefault(step_id, tok.line)
+                else:
+                    ensure_flow_action(
+                        target, type_ref="done" if target.lower() == "done" else None
+                    )
+                add_flow_succession(
+                    scope.branch_from, target, guard=guard_text, is_else=word == "else"
+                )
+                scope.last_flow_step = target
+                scope.branch_targets.add(target)
+                continue
+
             if tok.kind == "ident" and tok.value == "action":
                 take()
                 is_def = False
@@ -1959,6 +2140,13 @@ class SubsetSysmlParser:
                     take()
                     type_ref = expect_ident()
                 element_id = state.qualify(name)
+                if element_id in state.declared_flow_ids:
+                    state.warnings.append(
+                        f"line {tok.line}: '{name}' is already declared in "
+                        f"'{state.current_parent()}'"
+                    )
+                    skip_until_semicolon_or_brace()
+                    continue
                 el = SemanticElement(
                     id=element_id,
                     kind=ArtifactKind.ACTION,
@@ -1972,6 +2160,12 @@ class SubsetSysmlParser:
                 pending_abstract = False
                 state.add_child(el.parent_id, element_id)
                 state.elements[element_id] = el
+                if not is_def and in_flow_scope():
+                    state.declared_flow_ids.add(element_id)
+                    scope = current_scope()
+                    scope.last_flow_step = name
+                    scope.branch_ends = None
+                    scope.branch_from = None
                 if peek() and peek().value == "{":
                     take()
                     state.scopes.append(
@@ -1997,6 +2191,18 @@ class SubsetSysmlParser:
                     take()
                 source_name = expect_ident()
                 source_quoted = was_quoted()
+                succ_guard: str | None = None
+                succ_else = False
+                if peek() and peek().value == "if":
+                    take()
+                    succ_guard = read_expression({"then"}) or None
+                elif peek() and peek().value == "else":
+                    take()
+                    succ_else = True
+                if succ_else and not is_decide_name(source_name):
+                    state.warnings.append(f"line {line}: 'else' without a preceding decide")
+                    skip_until_semicolon_or_brace()
+                    continue
                 if not (peek() and peek().value == "then"):
                     state.warnings.append(
                         f"line {line}: succession expected 'then'"
@@ -2012,9 +2218,13 @@ class SubsetSysmlParser:
                     continue
                 if peek() and peek().value == ";":
                     take()
+                explicit_succ_name = succ_name
                 if not succ_name:
                     succ_name = state.next_anon_name("succ")
+                    while state.qualify(succ_name) in state.elements:
+                        succ_name = state.next_anon_name("succ")
                 parent = state.current_parent()
+                anonymous_succ = not explicit_succ_name
 
                 def resolve_action(name: str | None) -> str | None:
                     if not name:
@@ -2034,7 +2244,26 @@ class SubsetSysmlParser:
                     source_id=resolve_action(source_name),
                     target_id=resolve_action(target_name),
                     file_id=file_id,
+                    guard=succ_guard,
+                    is_else=succ_else,
                 )
+                if anonymous_succ:
+                    state.anon_succs.add(element_id)
+                if element_id in state.anon_succs and element_id in state.elements:
+                    # an explicit name claims the id of a numbered guarded succession
+                    old = state.elements.pop(element_id)
+                    if parent and element_id in state.elements[parent].children:
+                        state.elements[parent].children.remove(element_id)
+                    state.anon_succs.discard(element_id)
+                    new_name = state.next_anon_name("succ")
+                    while state.qualify(new_name) in state.elements or (
+                        state.qualify(new_name) == element_id
+                    ):
+                        new_name = state.next_anon_name("succ")
+                    old.id, old.name = state.qualify(new_name), new_name
+                    state.elements[old.id] = old
+                    state.add_child(parent, old.id)
+                    state.anon_succs.add(old.id)
                 state.add_child(parent, element_id)
                 state.elements[element_id] = el
                 continue
@@ -2055,6 +2284,15 @@ class SubsetSysmlParser:
                 if scope:
                     scope.last_flow_step = name
                     scope.branch_ends = None
+                    scope.branch_from = None
+                first_guard: str | None = None
+                if peek() and peek().value == "if":
+                    take()
+                    first_guard = read_expression({"then"}) or None
+                    if not first_guard or not (peek() and peek().value == "then"):
+                        state.warnings.append(f"line {tok.line}: if expected a guard and 'then'")
+                        skip_until_semicolon_or_brace()
+                        continue
                 if peek() and peek().value == "then":
                     # handled by falling through would skip; parse inline then target
                     take()
@@ -2067,7 +2305,7 @@ class SubsetSysmlParser:
                             target,
                             type_ref="done" if target.lower() == "done" else None,
                         )
-                        add_flow_succession(name, target)
+                        add_flow_succession(name, target, guard=first_guard)
                         if scope:
                             scope.last_flow_step = target
                 if peek() and peek().value == ";":
@@ -2104,17 +2342,24 @@ class SubsetSysmlParser:
                     yes_name = expect_ident()
                     quoted_names.append(was_quoted())
                     no_name: str | None = None
+                    had_else = False
                     if peek() and peek().value == "else":
                         take()
+                        had_else = True
                         no_name = expect_ident()
                         quoted_names.append(was_quoted())
                     if peek() and peek().value == ";":
                         take()
-                    if not guard or not yes_name:
+                    if not guard or not yes_name or (had_else and not no_name):
                         state.warnings.append(
                             f"line {line}: 'then if' without a name after 'then' ignored "
                             "in alpha subset"
                         )
+                        # a body: `{ … }` and any `else { … }` are not read
+                        skip_until_semicolon_or_brace()
+                        while peek() and peek().value == "else":
+                            take()
+                            skip_until_semicolon_or_brace()
                         continue
                     if any(
                         [
@@ -2137,7 +2382,32 @@ class SubsetSysmlParser:
                     scope = current_scope()
                     if scope:
                         scope.last_flow_step = None
+                        scope.branch_from = None
                         scope.branch_ends = ends
+                    continue
+
+                # then fork [name]; | then join [name]; | then merge [name]; | then decide [name];
+                if (
+                    peek()
+                    and peek().kind == "ident"
+                    and peek().value in CONTROL_NODE_TYPES
+                    and in_flow_scope()
+                ):
+                    kind_word = take().value
+                    node_name, bad = read_control_node_name(kind_word, line)
+                    if bad:
+                        skip_until_semicolon_or_brace()
+                        continue
+                    name = declare_control_node(kind_word, node_name, line)
+                    if peek() and peek().value == "{":
+                        skip_until_semicolon_or_brace()
+                    elif peek() and peek().value == ";":
+                        take()
+                    link_from_previous(name)
+                    scope = current_scope()
+                    if scope:
+                        scope.branch_from = name if kind_word in BRANCHING_NODE_TYPES else None
+                        scope.branch_targets = set()
                     continue
 
                 # then perform [action] ref; | then action name; | then name;
@@ -2162,9 +2432,18 @@ class SubsetSysmlParser:
                 if reserved_flow_name("then", target, line, was_quoted()):
                     skip_until_semicolon_or_brace()
                     continue
-                # optional `{ ... }` after perform — skip for now
+                # `{ … }` after perform is skipped; `then action x : T { … }` is read
+                decl_type: str | None = None
+                has_body = False
+                if not is_perform and peek() and peek().value == ":":
+                    take()
+                    decl_type = expect_qualified_name()
                 if peek() and peek().value == "{":
-                    skip_until_semicolon_or_brace()
+                    if is_perform:
+                        skip_until_semicolon_or_brace()
+                    else:
+                        has_body = True
+                        take()
                 elif peek() and peek().value == ";":
                     take()
                 type_ref = None
@@ -2183,8 +2462,21 @@ class SubsetSysmlParser:
                 )
                 if is_perform:
                     state.perform_lines.setdefault(step_id, line)
-                _ = is_action_kw
+                if decl_type and not state.elements[step_id].type_ref:
+                    state.elements[step_id].type_ref = decl_type
+                if is_action_kw:
+                    state.declared_flow_ids.add(step_id)
                 link_from_previous(target)
+                if is_action_kw:
+                    # a declaration: it is the previous node, the branch group is over
+                    scope = current_scope()
+                    if scope:
+                        scope.branch_from = None
+                        scope.branch_ends = None
+                if has_body:
+                    state.scopes.append(
+                        _Scope(element_id=step_id, kind=ArtifactKind.ACTION, brace_depth=1)
+                    )
                 continue
 
             if tok.kind == "ident" and tok.value == "perform":
@@ -2213,8 +2505,19 @@ class SubsetSysmlParser:
                 step_id = ensure_flow_action(
                     target, type_ref=perform_ref, metadata_keywords=["perform"]
                 )
+                if not state.elements[step_id].type_ref:
+                    state.elements[step_id].type_ref = perform_ref
                 state.perform_lines.setdefault(step_id, tok.line)
-                link_from_previous(target)
+                if scope and (scope.branch_from or target in scope.branch_targets):
+                    # In a branch group, or naming a step reached as a branch (`else x;` ...
+                    # `perform x { … } then j;`): the perform declares the step, it does not
+                    # link it from the previous node.
+                    scope.branch_targets.discard(target)
+                    scope.last_flow_step = target
+                    scope.branch_from = None
+                    scope.branch_ends = None
+                else:
+                    link_from_previous(target)
                 continue
 
             if tok.kind == "ident" and tok.value == "case":

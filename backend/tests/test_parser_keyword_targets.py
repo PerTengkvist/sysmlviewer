@@ -6,8 +6,7 @@ from adapters.parser.subset_parser import SubsetSysmlParser
 from domain.models import ArtifactKind
 from domain.sysml_keywords import RESERVED
 
-KEYWORDS = ["fork", "join", "merge", "decide", "accept", "send", "assign", "for", "while",
-            "loop", "terminate"]
+KEYWORDS = ["accept", "send", "assign", "for", "while", "loop", "terminate"]
 
 
 def _parse(text: str):
@@ -26,6 +25,15 @@ def test_then_keyword_target_warns(word):
     assert word not in {e.name for e in r.elements.values()}
     assert "x" not in {e.name for e in r.elements.values()}
     assert _succs(r) == {("A::start", "A::b")}
+
+
+@pytest.mark.parametrize("word", ["fork", "join", "merge", "decide"])
+def test_control_node_keyword_is_a_declaration(word):
+    r = _parse(f"action def A {{\n first start;\n then {word} x;\n then b;\n}}")
+    assert r.warnings == []
+    assert r.elements["A::x"].type_ref == word
+    assert word not in {e.name for e in r.elements.values()}
+    assert _succs(r) == {("A::start", "A::x"), ("A::x", "A::b")}
 
 
 def test_first_keyword_warns():
@@ -81,10 +89,8 @@ action def Loop { first start; then fork f1; then a; then done; }
 """
     r = _parse(text)
     assert not [e.id for e in r.elements.values() if e.name in RESERVED]
-    lines = {int(w.split(":")[0].split()[1]) for w in r.warnings}
-    # `then fork;` `join rinsed;` `then merge again;` `then decide clean;` `if ..;` `else ..;`
-    # on lines 4, 9, 10, 11, 12, 13 and `then fork f1;` on line 16
-    assert {4, 9, 10, 11, 12, 13, 16} <= lines
+    # every statement of the model is read since control-nodes steps 8-10
+    assert r.warnings == []
 
 
 def test_quoted_keyword_names_are_names():

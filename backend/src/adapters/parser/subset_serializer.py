@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from domain.control_nodes import CONTROL_NODE_TYPES
 from domain.expose import SUFFIX as EXPOSE_SUFFIX
 from domain.expose import kind_of
 from domain.models import ArtifactKind, SemanticElement
@@ -11,6 +12,7 @@ from domain.occurrence import MATERIALIZED, in_occurrence
 from domain.perform import is_perform
 
 
+_ANON_SUCC = re.compile(r"^succ\d+$")
 _IMPORT_LINE_RE = re.compile(
     r"^\s*(?:(?:private|public)\s+)?import\s+.+?;\s*$", re.MULTILINE
 )
@@ -316,6 +318,12 @@ def _emit_element(
             lines.append(f"{pad}{keyword} {el.name}{type_bit};")
         return
 
+    if el.kind == ArtifactKind.ACTION and (el.type_ref or "") in CONTROL_NODE_TYPES and not (
+        _structural_children(semantic, el)
+    ):
+        lines.append(f"{pad}{el.type_ref} {el.name};")
+        return
+
     if el.kind == ArtifactKind.ACTION:
         nested = _structural_children(semantic, el)
         type_bit = f" : {el.type_ref}" if el.type_ref else ""
@@ -341,7 +349,8 @@ def _emit_element(
         tgt = semantic.get(el.target_id) if el.target_id else None
         src_n = src.name if src else (el.source_id or "?").split("::")[-1]
         tgt_n = tgt.name if tgt else (el.target_id or "?").split("::")[-1]
-        lines.append(f"{pad}succession {el.name} first {src_n} then {tgt_n};")
+        guard_bit = f" if {el.guard}" if el.guard else (" else" if el.is_else else "")
+        lines.append(f"{pad}succession {el.name} first {src_n}{guard_bit} then {tgt_n};")
         return
 
 
@@ -469,8 +478,36 @@ def _emit_children(
     children.sort(
         key=lambda c: (order.get(c.kind, 9), "" if c.kind == ArtifactKind.MESSAGE else c.id)
     )
+    # The branches of a decide are written right after it (`if g then a;`, `else b;`).
+    branches: dict[str, list[SemanticElement]] = {}
     for child in children:
+        src = semantic.get(child.source_id or "")
+        if (
+            child.kind == ArtifactKind.SUCCESSION
+            and src is not None
+            and src.type_ref == "decide"
+            and src.parent_id == el.id
+            and (child.guard or child.is_else)
+            # a name the parser would number itself, and a decide that is a plain statement
+            and _ANON_SUCC.match(child.name)
+            and not _structural_children(semantic, src)
+        ):
+            branches.setdefault(src.id, []).append(child)
+    grouped = {b.id for group in branches.values() for b in group}
+    for child in children:
+        if child.id in grouped:
+            continue
         _emit_element(semantic, child, lines, indent)
+        for branch in sorted(
+            branches.get(child.id, []), key=lambda b: (b.is_else, el.children.index(b.id))
+        ):
+            tgt = semantic.get(branch.target_id or "")
+            tgt_n = tgt.name if tgt else (branch.target_id or "?").split("::")[-1]
+            pad = "  " * indent
+            lines.append(
+                f"{pad}else {tgt_n};" if branch.is_else
+                else f"{pad}if {branch.guard} then {tgt_n};"
+            )
 
 
 def _endpoint_ref(

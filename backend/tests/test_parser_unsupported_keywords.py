@@ -14,7 +14,7 @@ def _parse(text: str):
 
 
 @pytest.mark.parametrize("body", BODIES)
-@pytest.mark.parametrize("word", ["constraint", "verify", "in", "send", "enum", "fork"])
+@pytest.mark.parametrize("word", ["constraint", "verify", "in", "send", "enum", "exit"])
 def test_unsupported_keyword_warns_in_every_body(body, word):
     inner = f"{word} x; part after;"
     outer = f"{body} B {{ {inner} }}"

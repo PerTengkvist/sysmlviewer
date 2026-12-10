@@ -7,8 +7,12 @@ A control node is an ACTION whose `type_ref` names its kind (`fork`, `join`, `me
 from __future__ import annotations
 
 CONTROL_NODE_TYPES = frozenset({"fork", "join", "merge", "decide"})
+# The nodes whose following `then <ref>;` statements are branches from the node.
+BRANCHING_NODE_TYPES = frozenset({"fork", "decide"})
 DECISION_SYNONYMS = frozenset({"decide", "decision", "condition"})
 MARKERS = frozenset({"start", "done"})
+# Nodes of a flow that are not steps: the markers and every control node.
+NON_STEP_TYPES = MARKERS | CONTROL_NODE_TYPES | DECISION_SYNONYMS
 
 
 def is_control_node(el) -> bool:

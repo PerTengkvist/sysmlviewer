@@ -3,8 +3,9 @@
 `build_realization_flow` slices a `Realization` (domain/realization.py, which does all the
 deriving) down to one use case and lists the model elements the client needs to draw it:
 
-- the use case with its own steps, markers, decisions and successions, its actors and the
-  steps they perform, its subject and the use cases it includes (call nodes);
+- the use case with its own steps, markers, control nodes (fork, join, merge, decide) and
+  successions, its actors and the steps they perform, its subject and the use cases it
+  includes (call nodes);
 - for each step that a function step or flow realizes: the realizer, its flow (the
   successions give the order of the steps), the function and the function nodes that perform
   it, and the logical parts those nodes are allocated to;
