@@ -66,6 +66,21 @@ function ActionNodeInner({ data, selected }: NodeProps) {
           className="action-center-handle"
           style={centerHandle}
         />
+        {/* Last: Redraw: Connections may leave from any side. */}
+        <Handle
+          type="source"
+          position={Position.Top}
+          id="out-top"
+          className="action-center-handle"
+          style={centerHandle}
+        />
+        <Handle
+          type="source"
+          position={Position.Left}
+          id="out-left"
+          className="action-center-handle"
+          style={centerHandle}
+        />
       </div>
     )
   }
@@ -191,6 +206,9 @@ function ActionNodeInner({ data, selected }: NodeProps) {
       {/* Loop back from a later step; last so defaults stay unchanged. */}
       <Handle type="target" position={Position.Right} id="in-right" className="flow-handle" />
       <Handle type="target" position={Position.Bottom} id="in-bottom" className="flow-handle" />
+      {/* Leaving upwards or to the left, for Redraw: Connections. */}
+      <Handle type="source" position={Position.Top} id="out-top" className="flow-handle" />
+      <Handle type="source" position={Position.Left} id="out-left" className="flow-handle" />
     </div>
   )
 }
