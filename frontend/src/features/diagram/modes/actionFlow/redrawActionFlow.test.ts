@@ -139,6 +139,17 @@ describe('redrawActionFlow', () => {
     })
   })
 
+  it('clears saved sides also for a succession that is not on the canvas (hidden by a filter)', () => {
+    const { nodes, edges } = built()
+    const hidden = id('hiddenByFilter')
+    const saved = {
+      [hidden]: { artifactId: hidden, sourceSide: 'left', targetSide: 'right' },
+    } as ViewPayload['visualization']['edges']
+    expect(redrawActionFlow(nodes, edges, 'TD', saved).edgePatch).toEqual({
+      [hidden]: { artifactId: hidden, sourceSide: null, targetSide: null },
+    })
+  })
+
   it('has no edge patch when no sides are saved', () => {
     const { nodes, edges } = built()
     expect(redrawActionFlow(nodes, edges, 'TD').edgePatch).toEqual({})

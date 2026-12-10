@@ -53,10 +53,9 @@ export function redrawActionFlow(
   }
   // The sides saved for the old layout would point the wrong way: forget them.
   const edgePatch: Record<string, Partial<VisualizationEdge>> = {}
-  for (const e of edges) {
-    const s = saved[e.id]
-    if (s?.sourceSide || s?.targetSide) {
-      edgePatch[e.id] = { artifactId: e.id, sourceSide: null, targetSide: null }
+  for (const [edgeId, s] of Object.entries(saved)) {
+    if (s.sourceSide || s.targetSide) {
+      edgePatch[edgeId] = { artifactId: edgeId, sourceSide: null, targetSide: null }
     }
   }
   return { nodes: placed, edges: routed, nodePatch, edgePatch }
