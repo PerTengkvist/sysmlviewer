@@ -71,6 +71,9 @@ function isDecisionEl(
 const PERFORMER_ROW_H = 34
 
 export function edgeLabel(succ: SemanticElement): string {
+  // A branch out of a `decide`: `if g then x;` and `else x;`.
+  if (succ.isElse) return '[else]'
+  if (succ.guard) return `[${succ.guard}]`
   const n = succ.name.toLowerCase()
   // `then if g then a else b;` is parsed into `if_g_yes` / `if_g_else`.
   if (n === 'yes' || n.endsWith('_yes')) return 'YES'
