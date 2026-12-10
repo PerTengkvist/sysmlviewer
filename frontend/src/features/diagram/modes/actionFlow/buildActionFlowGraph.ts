@@ -9,6 +9,7 @@ import { feedbackEdgeIds, layoutFlow, routeFlowLoops, savedFlowDir, type FlowLay
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { ActionNodeData } from './ActionNode'
 import { fixedActionNodeSize } from './actionNodeSize'
+import { flowHandleId, flowShape, loopSide } from './flowHandles'
 
 /**
  * Placement of a flow that has no layout of its own: the middle lane's centre
@@ -230,8 +231,22 @@ export function buildActionFlowGraph(
     })
     .filter((e): e is Edge => e !== null)
 
-  return {
-    nodes,
-    edges: routeFlowLoops(nodes, orientEdgeHandles(rawEdges, flowDir, nodes), feedback, flowDir),
-  }
+  // Sides saved by Redraw: Connections replace the handles chosen here. A loop
+  // saved on the loop side is still drawn as a loop; a line saved on any
+  // other side is a plain line.
+  const oriented = orientEdgeHandles(rawEdges, flowDir, nodes)
+  const shapeOf = new Map(nodes.map((n) => [n.id, flowShape(n.data as ActionNodeData)]))
+  const loop = loopSide(flowDir)
+  const keep = new Set<string>()
+  const placedEdges = oriented.map((e) => {
+    const saved = visualization.edges[e.id]
+    if (!saved?.sourceSide || !saved.targetSide) return e
+    if (feedback.has(e.id) && saved.sourceSide === loop && saved.targetSide === loop) return e
+    const sourceHandle = flowHandleId(shapeOf.get(e.source)!, 'source', saved.sourceSide)
+    const targetHandle = flowHandleId(shapeOf.get(e.target)!, 'target', saved.targetSide)
+    if (!sourceHandle || !targetHandle) return e
+    keep.add(e.id)
+    return { ...e, sourceHandle, targetHandle }
+  })
+  return { nodes, edges: routeFlowLoops(nodes, placedEdges, feedback, flowDir, keep) }
 }

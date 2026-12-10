@@ -25,6 +25,9 @@ const TABLE: Record<FlowShape, Record<End, (string | null)[]>> = {
   },
 }
 
+/** The side a loop leaves and enters on: TD right, LR bottom (as routeFlowLoops draws it). */
+export const loopSide = (dir: 'TD' | 'LR'): PortSide => (dir === 'TD' ? 'right' : 'bottom')
+
 export function flowShape(data: ActionNodeData): FlowShape {
   if (data.isStart) return 'start'
   if (data.isDone) return 'done'

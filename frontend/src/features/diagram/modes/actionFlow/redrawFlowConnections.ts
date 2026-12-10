@@ -3,14 +3,11 @@ import type { PortSide, VisualizationEdge } from '../../../../api'
 import { isDecisionNode, nodeSize } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, routeFlowLoops, savedFlowDir, type FlowDirection } from '../../layout/flowLayout'
 import type { ActionNodeData } from './ActionNode'
-import { flowHandleId, flowShape } from './flowHandles'
+import { flowHandleId, flowShape, loopSide } from './flowHandles'
 
 const SIDES: PortSide[] = ['top', 'right', 'bottom', 'left']
 const VECTOR: Record<PortSide, [number, number]> = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] }
 const OPPOSITE: Record<PortSide, PortSide> = { top: 'bottom', right: 'left', bottom: 'top', left: 'right' }
-
-/** The side a loop leaves and enters on: TD right, LR bottom (as routeFlowLoops draws it). */
-export const loopSide = (dir: FlowDirection): PortSide => (dir === 'TD' ? 'right' : 'bottom')
 
 /**
  * The sides of a line from one centre towards another, best first. The

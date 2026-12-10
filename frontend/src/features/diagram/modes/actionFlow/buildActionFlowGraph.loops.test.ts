@@ -195,3 +195,92 @@ describe('buildActionFlowGraph with its own layout', () => {
     for (const e of edges) expect((e as { pathOptions?: unknown }).pathOptions).toBeUndefined()
   })
 })
+
+describe('buildActionFlowGraph with saved sides', () => {
+  type Sides = { sourceSide?: string | null; targetSide?: string | null }
+  const withSides = (view: ViewPayload, saved: Record<string, Sides>): ViewPayload =>
+    ({
+      ...view,
+      visualization: {
+        ...view.visualization,
+        edges: Object.fromEntries(
+          Object.entries(saved).map(([n, s]) => [id(n), { artifactId: id(n), ...s }]),
+        ),
+      },
+    }) as ViewPayload
+  const plainView = () => flow(CHARGE_STEPS, CHARGE_SUCCS, false)
+  const edgeOf = (edges: ReturnType<typeof buildActionFlowGraph>['edges'], n: string) =>
+    edges.find((e) => e.id === id(n))!
+
+  it('uses the saved sides', () => {
+    const lr = buildActionFlowGraph(withSides(plainView(), { succ2: { sourceSide: 'right', targetSide: 'left' } }), 'light', 'LR')
+    expect(edgeOf(lr.edges, 'succ2')).toMatchObject({ sourceHandle: 'out', targetHandle: 'in' })
+    const td = buildActionFlowGraph(withSides(plainView(), { succ2: { sourceSide: 'left', targetSide: 'right' } }), 'light', 'TD')
+    expect(edgeOf(td.edges, 'succ2')).toMatchObject({ sourceHandle: 'out-left', targetHandle: 'in-right' })
+    // A saved line takes no corridor.
+    expect((edgeOf(td.edges, 'succ2') as { pathOptions?: unknown }).pathOptions).toBeUndefined()
+  })
+
+  it('uses the handles of a decision and of start for the saved sides', () => {
+    const view = withSides(plainView(), {
+      succ1: { sourceSide: 'left', targetSide: 'top' },
+      succ5: { sourceSide: 'bottom', targetSide: 'left' },
+    })
+    const { edges } = buildActionFlowGraph(view, 'light', 'LR')
+    expect(edgeOf(edges, 'succ1')).toMatchObject({ sourceHandle: 'out-left', targetHandle: 'top' })
+    expect(edgeOf(edges, 'succ5')).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'in-left' })
+  })
+
+  it('ignores a side the shape does not have', () => {
+    const base = buildActionFlowGraph(plainView(), 'light', 'LR').edges
+    const intoStart = [...CHARGE_SUCCS, ['back', 'endSession', 'start'] as Succ]
+    const noSave = buildActionFlowGraph(flow(CHARGE_STEPS, intoStart, false), 'light', 'LR').edges
+    const saved = buildActionFlowGraph(
+      withSides(flow(CHARGE_STEPS, intoStart, false), {
+        back: { sourceSide: 'right', targetSide: 'left' }, // start has no target
+        succ2: { sourceSide: 'diagonal', targetSide: 'left' },
+      }),
+      'light',
+      'LR',
+    ).edges
+    expect(edgeOf(saved, 'back')).toEqual(edgeOf(noSave, 'back'))
+    expect(edgeOf(saved, 'succ2')).toEqual(edgeOf(base, 'succ2'))
+  })
+
+  it('needs both sides', () => {
+    const base = buildActionFlowGraph(plainView(), 'light', 'TD').edges
+    for (const only of [{ sourceSide: 'left' }, { targetSide: 'right' }, { sourceSide: 'left', targetSide: null }]) {
+      const { edges } = buildActionFlowGraph(withSides(plainView(), { succ2: only }), 'light', 'TD')
+      expect(edges).toEqual(base)
+    }
+  })
+
+  it('builds the same edges as without saved sides when nothing is saved', () => {
+    for (const hasLayout of [false, true]) {
+      const view = flow(CHARGE_STEPS, CHARGE_SUCCS, hasLayout)
+      const empty = buildActionFlowGraph(withSides(view, { succ2: {}, succ3: { sourceSide: null, targetSide: null } }), 'light', 'LR')
+      expect(empty).toEqual(buildActionFlowGraph(view, 'light', 'LR'))
+    }
+  })
+
+  it('a loop saved on the loop side keeps its corridor, any other side of a loop is a plain line', () => {
+    const onSide = withSides(plainView(), { if_pluggedIn_yes: { sourceSide: 'right', targetSide: 'right' } })
+    const loop = edgeOf(buildActionFlowGraph(onSide, 'light', 'TD').edges, 'if_pluggedIn_yes')
+    expect(loop).toMatchObject({ sourceHandle: 'out-right', targetHandle: 'in-right' })
+    expect((loop.data as { feedback?: boolean }).feedback).toBe(true)
+    expect((loop as { pathOptions?: { offset: number } }).pathOptions!.offset).toBeGreaterThan(0)
+
+    const elsewhere = withSides(plainView(), { if_pluggedIn_yes: { sourceSide: 'left', targetSide: 'left' } })
+    const { edges } = buildActionFlowGraph(elsewhere, 'light', 'TD')
+    const plain = edgeOf(edges, 'if_pluggedIn_yes')
+    expect(plain).toMatchObject({ sourceHandle: 'out-left', targetHandle: 'in' })
+    expect((plain as { pathOptions?: unknown }).pathOptions).toBeUndefined()
+    expect((plain.data as { feedback?: boolean }).feedback).toBeUndefined()
+  })
+
+  it('the other branch of a looping decision keeps its saved side', () => {
+    const view = withSides(plainView(), { if_pluggedIn_else: { sourceSide: 'left', targetSide: 'top' } })
+    const { edges } = buildActionFlowGraph(view, 'light', 'TD')
+    expect(edgeOf(edges, 'if_pluggedIn_else')).toMatchObject({ sourceHandle: 'out-left', targetHandle: 'top' })
+  })
+})
