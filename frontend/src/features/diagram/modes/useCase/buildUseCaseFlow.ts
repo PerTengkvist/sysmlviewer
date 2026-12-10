@@ -4,7 +4,8 @@ import { MarkerType } from '@xyflow/react'
 import type { SemanticElement } from '../../../../api'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
 import { fixedActionNodeSize } from '../actionFlow/actionNodeSize'
-import { feedbackEdgeIds, layoutFlowTopDown, routeFlowLoops } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlowTopDown, routeFlowLoops, stretchBars } from '../../layout/flowLayout'
+import { branchHints, controlKind, isAnonymousControl } from '../actionFlow/controlNodes'
 import {
   elementDisplayName,
   useCaseRequirementLinks,
@@ -116,7 +117,7 @@ export function buildUseCaseFlow(
   const successions = kids.filter((e) => e.kind === 'succession')
   const actionLinks: string[] = []
 
-  type FlowStep = { id: string; label: string; kind: string; expandOf?: string }
+  type FlowStep = { id: string; label: string; kind: string; expandOf?: string; anonymous?: boolean }
   const steps: FlowStep[] = []
   const seen = new Set<string>()
 
@@ -141,7 +142,7 @@ export function buildUseCaseFlow(
           steps.push({
             id: `exp:${a.id}`,
             label: `${target.name}.${a.name}`,
-            kind: a.typeRef === 'decide' ? 'decide' : 'action',
+            kind: controlKind(a) ?? 'action',
           })
         }
         return
@@ -157,9 +158,7 @@ export function buildUseCaseFlow(
         ? 'start'
         : (el.typeRef || '').toLowerCase() === 'done'
           ? 'done'
-          : (el.typeRef || '').toLowerCase() === 'decide'
-            ? 'decide'
-            : 'action'
+          : (controlKind(el) ?? 'action')
     steps.push({ id: el.id, label: el.name, kind })
   }
 
@@ -190,17 +189,28 @@ export function buildUseCaseFlow(
       isDone: step.kind === 'done',
       isDecision: step.kind === 'decide',
     }
-    // The same circles and diamond as the action flow view.
-    const size = fixedActionNodeSize(shape) ?? STEP_SIZE
+    const control = controlKind({ typeRef: step.kind })
+    const artifactId = step.id.startsWith('exp:') ? step.id.slice(4) : step.id
+    // The same circles, diamonds and bars as the action flow view.
+    const size =
+      fixedActionNodeSize({
+        ...shape,
+        isBar: control === 'fork' || control === 'join',
+        isMerge: control === 'merge',
+        flowDir: 'TD',
+      }) ?? STEP_SIZE
+    // A control node the author did not name has no label.
+    const anonymous = !!control && isAnonymousControl({ name: semantic[artifactId]?.name ?? step.label })
     return {
       id: step.id,
       type: 'action',
       position: { x: 0, y: 0 },
       data: {
-        label: step.label,
+        label: anonymous ? '' : step.label,
         kind: step.kind,
-        artifactId: step.id.startsWith('exp:') ? step.id.slice(4) : step.id,
+        artifactId,
         ...shape,
+        ...(control ? { controlKind: control } : {}),
         flowDir: 'TD' as const,
         viewMode: 'light' as const,
       },
@@ -217,7 +227,7 @@ export function buildUseCaseFlow(
       id: s.id,
       source: s.sourceId,
       target: s.targetId,
-      label: s.name.startsWith('succ') ? undefined : s.name,
+      label: s.isElse ? '[else]' : s.guard ? `[${s.guard}]` : s.name.startsWith('succ') ? undefined : s.name,
       markerEnd: { type: MarkerType.ArrowClosed },
     })
   }
@@ -236,14 +246,20 @@ export function buildUseCaseFlow(
     }
   }
 
-  const hinted = hintBranches(nodes, edges)
+  const hinted = hintBranches(nodes, edges, branchHints(successions))
   const positions = layoutFlowTopDown(nodes, hinted, start?.id, {
     centerX: COL_CX,
     top: TOP_Y,
     rowGap: ROW_GAP,
     laneGap: LANE_GAP,
   })
-  const placed = nodes.map((n) => ({ ...n, position: positions[n.id] ?? n.position }))
+  // Bars are stretched over their branches.
+  const bars = stretchBars(nodes, hinted, positions, 'TD')
+  const placed = nodes.map((n) => ({
+    ...n,
+    position: bars[n.id] ? { x: bars[n.id].x, y: bars[n.id].y } : (positions[n.id] ?? n.position),
+    ...(bars[n.id] ? { style: { ...n.style, width: bars[n.id].width, height: bars[n.id].height } } : {}),
+  }))
   return { params, nodes: placed, edges: orientFlowPorts(placed, hinted, start?.id), actionLinks }
 }
 
@@ -251,11 +267,16 @@ function isDecision(n: Node | undefined): boolean {
   return !!(n?.data as { isDecision?: boolean } | undefined)?.isDecision
 }
 
-/** `then if g then a else b` names its branches if_g_yes / if_g_else. */
-function hintBranches(nodes: Node[], edges: Edge[]): Edge[] {
+/**
+ * `then if g then a else b` names its branches if_g_yes / if_g_else; a decide with
+ * `if g then a; else b;` has guarded branches, hinted by `guarded`.
+ */
+function hintBranches(nodes: Node[], edges: Edge[], guarded: Map<string, 'yes' | 'no'>): Edge[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   return edges.map((e) => {
     if (!isDecision(byId.get(e.source))) return e
+    const hint = guarded.get(e.id)
+    if (hint) return { ...e, sourceHandle: hint }
     const name = String(e.label ?? e.id)
     if (/_yes$/i.test(name)) return { ...e, sourceHandle: 'yes', label: 'yes' }
     if (/_else$/i.test(name)) return { ...e, sourceHandle: 'no', label: 'else' }

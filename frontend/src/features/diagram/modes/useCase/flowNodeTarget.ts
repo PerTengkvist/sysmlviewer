@@ -3,7 +3,7 @@ import type { SemanticElement } from '../../../../api'
 /**
  * The element a click on a node of the use case flow opens: a step of the use
  * case itself, or for a `perform` link node the action it performs. Start, done,
- * decision and expanded case nodes open nothing.
+ * decision, fork, join, merge and expanded case nodes open nothing.
  */
 export function flowNodeTarget(
   data: { kind?: unknown; artifactId?: unknown },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SemanticElement } from '../../../../api'
 import { buildUseCaseFlow } from './buildUseCaseFlow'
-import { DECISION_NODE_SIZE, PSEUDO_NODE_SIZE } from '../actionFlow/actionNodeSize'
+import { BAR_THICKNESS, DECISION_NODE_SIZE, MERGE_NODE_SIZE, PSEUDO_NODE_SIZE } from '../actionFlow/actionNodeSize'
 
 function el(
   partial: Partial<SemanticElement> &
@@ -615,5 +615,86 @@ describe('buildUseCaseFlow layout', () => {
     expect(endsOf(edges, 'U::C::anotherTitle', 'U::C::stopPlayback').sourceHandle).toBe('out-bottom')
     expect(b.stopPlayback.cx).toBe(b.anotherTitle.cx)
     expect(b.done.top).toBeGreaterThan(b.stopPlayback.bottom)
+  })
+})
+
+describe('buildUseCaseFlow control nodes', () => {
+  const UC = 'P::WashCar'
+  const id = (n: string) => `${UC}::${n}`
+  const step = (name: string, typeRef: string | null = null) =>
+    el({ id: id(name), kind: 'action', name, parentId: UC, typeRef })
+  const succ = (n: number, a: string, b: string, extra: Partial<SemanticElement> = {}) =>
+    el({ id: id(`succ${n}`), kind: 'succession', name: `succ${n}`, parentId: UC, sourceId: id(a), targetId: id(b), ...extra })
+
+  function washCar(): Record<string, SemanticElement> {
+    const kids = [
+      step('start', 'start'), step('startWash'), step('retry', 'merge'), step('fork1', 'fork'),
+      step('spray'), step('sweep'), step('rinsed', 'join'), step('clean', 'decide'), step('done', 'done'),
+      succ(1, 'start', 'startWash'), succ(2, 'startWash', 'retry'), succ(3, 'retry', 'fork1'),
+      succ(4, 'fork1', 'spray'), succ(5, 'fork1', 'sweep'), succ(6, 'spray', 'rinsed'),
+      succ(7, 'sweep', 'rinsed'), succ(8, 'rinsed', 'clean'),
+      succ(9, 'clean', 'done', { guard: 'spotless' }), succ(10, 'clean', 'retry', { isElse: true }),
+    ]
+    const out: Record<string, SemanticElement> = {
+      [UC]: el({ id: UC, kind: 'useCase', name: 'WashCar', parentId: 'P', children: kids.map((k) => k.id) }),
+    }
+    for (const k of kids) out[k.id] = k
+    return out
+  }
+  const node = (g: ReturnType<typeof buildUseCaseFlow>, n: string) => g.nodes.find((x) => x.id === id(n))!
+  const centreX = (g: ReturnType<typeof buildUseCaseFlow>, n: string) =>
+    node(g, n).position.x + Number(node(g, n).style!.width) / 2
+
+  it('classifies fork, join, merge and decide, and draws them with the shapes of the action flow', () => {
+    const g = buildUseCaseFlow(UC, washCar())
+    expect(node(g, 'fork1').data).toMatchObject({ kind: 'fork', controlKind: 'fork', isDecision: false, label: '' })
+    expect(node(g, 'rinsed').data).toMatchObject({ kind: 'join', controlKind: 'join', isDecision: false })
+    expect(node(g, 'retry').data).toMatchObject({ kind: 'merge', controlKind: 'merge' })
+    expect(node(g, 'clean').data).toMatchObject({ kind: 'decide', controlKind: 'decide', isDecision: true })
+    expect(node(g, 'fork1').style).toMatchObject({ height: BAR_THICKNESS })
+    expect(node(g, 'retry').style).toMatchObject(MERGE_NODE_SIZE)
+    expect(node(g, 'clean').style).toMatchObject(DECISION_NODE_SIZE)
+  })
+
+  it('classifies control nodes of an expanded case step the same way', () => {
+    const semantic = washCar()
+    semantic['P::Case'] = el({ id: 'P::Case', kind: 'case', name: 'Case', parentId: 'P', children: ['P::Case::f'] })
+    semantic['P::Case::f'] = el({ id: 'P::Case::f', kind: 'action', name: 'f', parentId: 'P::Case', typeRef: 'fork' })
+    semantic[id('doCase')] = el({
+      id: id('doCase'), kind: 'action', name: 'Case', parentId: UC, typeRef: 'Case', metadataKeywords: ['perform'],
+    })
+    semantic[UC].children.push(id('doCase'))
+    const g = buildUseCaseFlow(UC, semantic)
+    expect(g.nodes.find((n) => n.id === 'exp:P::Case::f')!.data).toMatchObject({ kind: 'fork', controlKind: 'fork' })
+  })
+
+  it('writes guards in brackets on the branches and hints yes and no', () => {
+    const g = buildUseCaseFlow(UC, washCar())
+    const yes = g.edges.find((e) => e.id === id('succ9'))!
+    const no = g.edges.find((e) => e.id === id('succ10'))!
+    expect(yes.label).toBe('[spotless]')
+    expect(no.label).toBe('[else]')
+    // The else branch loops back; the other goes straight on (as for a looping decision).
+    expect(no.data).toMatchObject({ feedback: true })
+    expect(g.edges.find((e) => e.id === id('succ1'))!.label).toBeUndefined()
+  })
+
+  it('puts the branches of the fork side by side and the join under both, with bars across them', () => {
+    const g = buildUseCaseFlow(UC, washCar())
+    expect(node(g, 'spray').position.y).toBe(node(g, 'sweep').position.y)
+    expect(node(g, 'spray').position.x).not.toBe(node(g, 'sweep').position.x)
+    expect(node(g, 'rinsed').position.y).toBeGreaterThan(node(g, 'spray').position.y)
+    expect(centreX(g, 'fork1')).toBeCloseTo((centreX(g, 'spray') + centreX(g, 'sweep')) / 2)
+    expect(centreX(g, 'rinsed')).toBeCloseTo((centreX(g, 'spray') + centreX(g, 'sweep')) / 2)
+    const need = Math.abs(centreX(g, 'spray') - centreX(g, 'sweep')) + 40
+    expect(Number(node(g, 'fork1').style!.width)).toBeGreaterThanOrEqual(need)
+    expect(Number(node(g, 'rinsed').style!.width)).toBeGreaterThanOrEqual(need)
+  })
+
+  it('the loop goes through the merge and enters it on its right side', () => {
+    const g = buildUseCaseFlow(UC, washCar())
+    const loop = g.edges.find((e) => e.id === id('succ10'))!
+    expect(loop.targetHandle).toBe('in-right')
+    expect(loop.sourceHandle).toBe('out-right')
   })
 })
