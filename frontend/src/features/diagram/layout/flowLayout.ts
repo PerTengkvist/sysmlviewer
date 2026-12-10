@@ -12,13 +12,30 @@ import { branchKind, dependencyLayers } from './dependencyLayout'
  * Edge ids that loop back: depth-first from start, an edge whose target is
  * still on the walk's stack. Converging branches are not loops, so the
  * order of the steps (a preorder walk) is not used for this.
+ *
+ * The walk follows the edges in `order` (edge id to position in the model;
+ * ties by id), else in the array's order. Steps start does not reach are
+ * walked afterwards: first those nothing runs into, then the rest, each in
+ * the order of its first edge.
  */
-export function feedbackEdgeIds(edges: Edge[], startId: string | undefined): Set<string> {
+export function feedbackEdgeIds(
+  edges: Edge[],
+  startId: string | undefined,
+  order?: Map<string, number>,
+): Set<string> {
+  const sorted = order
+    ? [...edges].sort(
+        (a, b) =>
+          (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.id.localeCompare(b.id),
+      )
+    : edges
   const out = new Map<string, Edge[]>()
-  for (const e of edges) {
+  const hasIn = new Set<string>()
+  for (const e of sorted) {
     const list = out.get(e.source)
     if (list) list.push(e)
     else out.set(e.source, [e])
+    hasIn.add(e.target)
   }
   const feedback = new Set<string>()
   const done = new Set<string>()
@@ -33,6 +50,9 @@ export function feedbackEdgeIds(edges: Edge[], startId: string | undefined): Set
     done.add(id)
   }
   if (startId) visit(startId)
+  const sources = [...out.keys()]
+  for (const id of sources) if (!done.has(id) && !hasIn.has(id)) visit(id)
+  for (const id of sources) if (!done.has(id)) visit(id)
   return feedback
 }
 
