@@ -5,7 +5,7 @@ export type FlowShape = 'start' | 'done' | 'decision' | 'action'
 type End = 'source' | 'target'
 
 /** Handle ids by side, in the order top, right, bottom, left; null: the shape has none there. */
-const SIDES: PortSide[] = ['top', 'right', 'bottom', 'left']
+export const FLOW_SIDES: PortSide[] = ['top', 'right', 'bottom', 'left']
 const TABLE: Record<FlowShape, Record<End, (string | null)[]>> = {
   action: {
     source: ['out-top', 'out', 'bottom', 'out-left'],
@@ -36,11 +36,11 @@ export function flowShape(data: ActionNodeData): FlowShape {
 
 /** The handle a shape has on `side` for the source or target end of a flow line. */
 export function flowHandleId(shape: FlowShape, end: End, side: PortSide): string | null {
-  return TABLE[shape][end][SIDES.indexOf(side)] ?? null
+  return TABLE[shape][end][FLOW_SIDES.indexOf(side)] ?? null
 }
 
 /** The side of a handle id, or null for an id the shape does not have at that end. */
 export function flowHandleSide(shape: FlowShape, end: End, handleId: string): PortSide | null {
   const i = TABLE[shape][end].indexOf(handleId)
-  return i < 0 ? null : SIDES[i]
+  return i < 0 ? null : FLOW_SIDES[i]
 }

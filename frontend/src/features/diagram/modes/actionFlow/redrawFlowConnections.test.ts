@@ -161,6 +161,24 @@ describe('redrawFlowConnections', () => {
     expect(byId(out.edges, 'g>y').sourceHandle).toBe('out-bottom')
   })
 
+  it('the branch that lies most in line with a side keeps it, whatever the model order', () => {
+    // y lies almost straight left of the decision, x diagonally down-left: both want left.
+    const nodes = [
+      node('start', 'start', 288, 0),
+      at(node('g', 'decision'), 255, 100),
+      at(node('x', 'action'), 25, 250),
+      at(node('y', 'action'), -270, 120),
+      node('done', 'done', 288, 400),
+    ]
+    const yes = e('g', 'x', 'yes')
+    const no = e('g', 'y', 'no')
+    for (const branches of [[yes, no], [no, yes]]) {
+      const out = run(nodes, [e('start', 'g'), ...branches, e('x', 'done'), e('y', 'done')])
+      expect(out.edgePatch['g>y']!.sourceSide, branches.map((b) => b.id).join()).toBe('left')
+      expect(out.edgePatch['g>x']!.sourceSide, branches.map((b) => b.id).join()).toBe('bottom')
+    }
+  })
+
   it('has one side pair per succession and nothing else', () => {
     const { nodes, edges } = column()
     const out = run(nodes, edges)

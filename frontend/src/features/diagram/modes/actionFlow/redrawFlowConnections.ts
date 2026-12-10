@@ -3,9 +3,8 @@ import type { PortSide, VisualizationEdge } from '../../../../api'
 import { isDecisionNode, nodeSize } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, routeFlowLoops, savedFlowDir, type FlowDirection } from '../../layout/flowLayout'
 import type { ActionNodeData } from './ActionNode'
-import { flowHandleId, flowShape, loopSide } from './flowHandles'
+import { FLOW_SIDES, flowHandleId, flowShape, loopSide } from './flowHandles'
 
-const SIDES: PortSide[] = ['top', 'right', 'bottom', 'left']
 const VECTOR: Record<PortSide, [number, number]> = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] }
 const OPPOSITE: Record<PortSide, PortSide> = { top: 'bottom', right: 'left', bottom: 'top', left: 'right' }
 
@@ -16,11 +15,14 @@ const OPPOSITE: Record<PortSide, PortSide> = { top: 'bottom', right: 'left', bot
 function rankSides(dx: number, dy: number, dir: FlowDirection): { side: PortSide; score: number }[] {
   const along: PortSide = dir === 'TD' ? 'bottom' : 'right'
   const len = Math.hypot(dx, dy)
-  if (!len) return [{ side: along, score: 1 }, ...SIDES.filter((s) => s !== along).map((side) => ({ side, score: 0 }))]
+  if (!len) return [{ side: along, score: 1 }, ...FLOW_SIDES.filter((s) => s !== along).map((side) => ({ side, score: 0 }))]
   const desired: PortSide =
     Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'bottom' : 'top') : along
   const score = (s: PortSide) => (VECTOR[s][0] * dx + VECTOR[s][1] * dy) / len
-  return SIDES.map((side) => ({ side, score: side === desired ? 2 : score(side) })).sort((a, b) => b.score - a.score)
+  // The desired side first; `score` is how well each side lines up with the vector.
+  return FLOW_SIDES.map((side) => ({ side, score: score(side) })).sort(
+    (a, b) => Number(b.side === desired) - Number(a.side === desired) || b.score - a.score,
+  )
 }
 
 /** Sides the handles of an edge can be plain handle ids of (both ends), else null. */
@@ -38,6 +40,15 @@ function handlesFor(
   return sourceHandle && targetHandle ? { sourceHandle, targetHandle } : null
 }
 
+/** The edges without what an earlier loop routing left on them (corridor and loop mark). */
+export function withoutLoopRouting(edges: Edge[]): Edge[] {
+  return edges.map((e) => {
+    const { pathOptions: _unused, ...rest } = e as Edge & { pathOptions?: unknown }
+    const { feedback: _fb, ...data } = (e.data || {}) as Record<string, unknown>
+    return { ...rest, data }
+  }) as Edge[]
+}
+
 /**
  * Redraw: Connections of an action flow: where each succession leaves and
  * enters its steps, from where the steps stand now. Nothing moves. A line
@@ -50,12 +61,7 @@ export function redrawFlowConnections(
   edges: Edge[],
   opts: { startId: string | undefined; order: Map<string, number> },
 ): { edges: Edge[]; edgePatch: Record<string, Partial<VisualizationEdge>> } {
-  // What an earlier routing left on the edges is recomputed.
-  const plain = edges.map((e) => {
-    const { pathOptions: _unused, ...rest } = e as Edge & { pathOptions?: unknown }
-    const { feedback: _fb, ...data } = (e.data || {}) as Record<string, unknown>
-    return { ...rest, data }
-  }) as Edge[]
+  const plain = withoutLoopRouting(edges)
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const centre = (id: string) => {
     const n = byId.get(id)

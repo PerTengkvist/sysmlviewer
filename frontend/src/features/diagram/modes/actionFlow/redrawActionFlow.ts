@@ -5,6 +5,7 @@ import { orientEdgeHandles } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, layoutFlow, routeFlowLoops } from '../../layout/flowLayout'
 import { nodeExtentSize } from '../../resizeSync'
 import { actionFlowLayoutParams } from './buildActionFlowGraph'
+import { withoutLoopRouting } from './redrawFlowConnections'
 
 /** The start step of a flow on the canvas: the start node, else one nothing runs into. */
 export function flowStartId(nodes: Node[], edges: Edge[]): string | undefined {
@@ -34,11 +35,7 @@ export function redrawActionFlow(
 } {
   const startId = flowStartId(nodes, edges)
   // What an earlier routing left on the edges is recomputed.
-  const plain = edges.map((e) => {
-    const { pathOptions: _unused, ...rest } = e as Edge & { pathOptions?: unknown }
-    const { feedback: _fb, ...data } = (e.data || {}) as Record<string, unknown>
-    return { ...rest, data }
-  }) as Edge[]
+  const plain = withoutLoopRouting(edges)
   const order = new Map(edges.map((e, i) => [e.id, i]))
   const positions = layoutFlow(nodes, plain, startId, actionFlowLayoutParams(dir, order))
   const placed = nodes.map((n) => ({
