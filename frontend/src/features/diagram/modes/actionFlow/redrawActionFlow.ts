@@ -4,7 +4,7 @@ import type { RedrawDirection } from '../../layout/dependencyLayout'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, layoutFlow, routeFlowLoops } from '../../layout/flowLayout'
 import { nodeExtentSize } from '../../resizeSync'
-import { ACTION_FLOW_LAYOUT } from './buildActionFlowGraph'
+import { actionFlowLayoutParams } from './buildActionFlowGraph'
 
 /**
  * Redraw: TD / LR of an action flow: places the steps as a flow (loops
@@ -29,16 +29,7 @@ export function redrawActionFlow(
     return { ...rest, data }
   }) as Edge[]
   const order = new Map(edges.map((e, i) => [e.id, i]))
-  const positions = layoutFlow(nodes, plain, startId, {
-    dir,
-    origin:
-      dir === 'TD'
-        ? { x: ACTION_FLOW_LAYOUT.cross, y: ACTION_FLOW_LAYOUT.along }
-        : { x: ACTION_FLOW_LAYOUT.along, y: ACTION_FLOW_LAYOUT.cross },
-    layerGap: ACTION_FLOW_LAYOUT.layerGap,
-    laneGap: ACTION_FLOW_LAYOUT.laneGap,
-    order,
-  })
+  const positions = layoutFlow(nodes, plain, startId, actionFlowLayoutParams(dir, order))
   const placed = nodes.map((n) => ({
     ...n,
     position: positions[n.id] ?? n.position,

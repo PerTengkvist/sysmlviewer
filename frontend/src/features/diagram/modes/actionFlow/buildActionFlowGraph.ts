@@ -5,7 +5,7 @@ import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import type { RedrawDirection } from '../../layout/dependencyLayout'
 import { orientEdgeHandles } from '../../layout/dependencyLayout'
-import { feedbackEdgeIds, layoutFlow, routeFlowLoops } from '../../layout/flowLayout'
+import { feedbackEdgeIds, layoutFlow, routeFlowLoops, type FlowLayoutParams } from '../../layout/flowLayout'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { ActionNodeData } from './ActionNode'
 import { fixedActionNodeSize } from './actionNodeSize'
@@ -14,7 +14,22 @@ import { fixedActionNodeSize } from './actionNodeSize'
  * Placement of a flow that has no layout of its own: the middle lane's centre
  * line (`cross`) and the first layer's start (`along`), as in layoutFlow.
  */
-export const ACTION_FLOW_LAYOUT = { along: 48, cross: 240, layerGap: 40, laneGap: 60 }
+const ACTION_FLOW_LAYOUT = { along: 48, cross: 240, layerGap: 40, laneGap: 60 }
+
+/** The parameters of layoutFlow for an action flow in `dir`; `order` is the edges' model order. */
+export function actionFlowLayoutParams(
+  dir: RedrawDirection,
+  order?: Map<string, number>,
+): FlowLayoutParams {
+  const { along, cross, layerGap, laneGap } = ACTION_FLOW_LAYOUT
+  return {
+    dir,
+    origin: dir === 'TD' ? { x: cross, y: along } : { x: along, y: cross },
+    layerGap,
+    laneGap,
+    order,
+  }
+}
 
 export function prettyLabel(name: string, isDecision: boolean): string {
   const spaced = name.includes(' ')
@@ -198,16 +213,7 @@ export function buildActionFlowGraph(
   // Positions: the view's own layout as saved, else the flow layout (the
   // project default positions know nothing of the flow). A step the saved
   // layout lacks is placed by the flow layout too.
-  const placed = layoutFlow(nodes, flowEdges, start?.id, {
-    dir: flowDir,
-    origin:
-      flowDir === 'TD'
-        ? { x: ACTION_FLOW_LAYOUT.cross, y: ACTION_FLOW_LAYOUT.along }
-        : { x: ACTION_FLOW_LAYOUT.along, y: ACTION_FLOW_LAYOUT.cross },
-    layerGap: ACTION_FLOW_LAYOUT.layerGap,
-    laneGap: ACTION_FLOW_LAYOUT.laneGap,
-    order: edgeOrder,
-  })
+  const placed = layoutFlow(nodes, flowEdges, start?.id, actionFlowLayoutParams(flowDir, edgeOrder))
   for (const n of nodes) {
     const viz = view.hasViewLayout ? visualization.nodes[n.id] : undefined
     n.position = { x: viz?.x ?? placed[n.id].x, y: viz?.y ?? placed[n.id].y }

@@ -148,4 +148,50 @@ describe('buildActionFlowGraph with its own layout', () => {
     const { nodes } = buildActionFlowGraph(view, 'light', 'LR')
     expect((nodes[0].data as { flowDir: string }).flowDir).toBe('TD')
   })
+
+  it('keeps the direction and the handles of BootFlowView, successions included', () => {
+    const file = JSON.parse(
+      readFileSync(new URL('../../../../../../examples/diagrams/views/BootFlowView.json', import.meta.url), 'utf8'),
+    ) as { nodes: Record<string, { x: number; y: number; width: number; height: number }> }
+    const root = 'ActionExample::BootFlow'
+    const steps: Step[] = [
+      ['start', 'start'], ['loadApplication', null], ['startupTests', null], ['testSuccessful', 'decision'],
+      ['ready', null], ['reportFailure', null], ['stop', 'done'],
+    ]
+    const succs: Succ[] = [
+      ['s1', 'start', 'loadApplication'], ['s2', 'loadApplication', 'startupTests'],
+      ['s3', 'startupTests', 'testSuccessful'], ['yes', 'testSuccessful', 'ready'],
+      ['no', 'testSuccessful', 'reportFailure'], ['s4', 'ready', 'stop'], ['s5', 'reportFailure', 'stop'],
+    ]
+    const view = flow(steps, succs, true, root)
+    // flow() keys its elements under P::Charge; rebuild them under the real root.
+    const semantic: ViewPayload['semantic'] = { [root]: { ...view.semantic[root], id: root, parentId: 'ActionExample' } }
+    semantic[root].children = [...steps.map(([n]) => `${root}::${n}`), ...succs.map(([n]) => `${root}::${n}`)]
+    for (const [n, t] of steps) {
+      semantic[`${root}::${n}`] = el(`${root}::${n}`, 'action', n, { parentId: root, typeRef: t })
+    }
+    for (const [n, a, b] of succs) {
+      semantic[`${root}::${n}`] = el(`${root}::${n}`, 'succession', n, {
+        parentId: root, sourceId: `${root}::${a}`, targetId: `${root}::${b}`,
+      })
+    }
+    const nodes: ViewPayload['visualization']['nodes'] = {}
+    for (const [k, v] of Object.entries(file.nodes)) {
+      nodes[k] = { artifactId: k, symbolRef: 'action', side: null, offset: null, ...v }
+    }
+    const { nodes: built, edges } = buildActionFlowGraph(
+      { ...view, view: { ...view.view, rootArtifactId: root }, semantic, visualization: { nodes, edges: {} } },
+      'light',
+      'LR',
+    )
+    expect((built[0].data as { flowDir: string }).flowDir).toBe('TD')
+    const handles = Object.fromEntries(
+      edges.map((e) => [e.id.split('::').pop(), `${e.sourceHandle}>${e.targetHandle}`]),
+    )
+    expect(handles).toEqual({
+      s1: 'bottom>top', s2: 'bottom>top', s3: 'bottom>in-top', yes: 'out-left>top',
+      no: 'out-right>top', s4: 'bottom>top', s5: 'bottom>top',
+    })
+    for (const e of edges) expect((e as { pathOptions?: unknown }).pathOptions).toBeUndefined()
+  })
 })
