@@ -246,12 +246,31 @@ synchronous and the same every time:
 - **TD and LR** are the same layers and lanes, transposed.
 - **The return corridor:** a loop edge leaves and enters on its loop side, on
   the right in TD (`out` / `out-right` to `in-right`), below in LR (`bottom` /
-  `out-bottom` to `in-bottom`). `pathOptions.offset` of the smoothstep edge
-  puts the corridor outside every node in the band the loop spans, and nested
-  loops step outwards. The one other branch of a looping decision goes
-  straight on. Nothing is saved for the corridor; it is computed when the view
-  is built and by Redraw, so it is stale after a node is dragged until the next
-  Redraw or reopen.
+  `out-bottom` to `in-bottom`). What is guaranteed:
+  - The vertical (TD) or horizontal (LR) run of the loop lies outside every
+    node in the band between its two ends, `pathOptions.offset` of the
+    smoothstep edge being computed from the nodes' extent.
+  - The two ends of a loop are placed outermost on the loop side of their layer,
+    so the short run from the source out to the corridor, and from the corridor
+    into the loop head, crosses no node.
+  - Loops whose bands overlap (nested or crossing) never share a corridor; they
+    lie 16 px apart, and a loop lies outside every loop nested in it.
+  - Known limitation: when the ends of two different loops sit in the same
+    layer, only one of them can be outermost, and the short run of the other
+    passes the node beside it. Nothing is saved for the corridor; it is
+    computed when the view is built and by Redraw, so it is stale after a node
+    is dragged until the next Redraw or reopen.
+  - The one other branch of a looping decision goes straight on (`out-bottom` in
+    TD, `out-right` in LR). This is the one exception to "an edge keeps its
+    canonical handles": it also applies in a view with a saved layout.
+
+A view without a layout of its own shows this layout without saving it, so the
+first position save in such a view (a drag, an arrow-key move, a resize) saves
+the position of every node, not only the moved one. Otherwise the others would
+fall back to the project's default positions on the next open.
+
+Loop edges are found for every cycle, also in steps `start` does not reach;
+`feedbackEdgeIds` without a model order follows the array order of the edges.
 
 A view without a layout of its own is placed this way; a view with one keeps
 every saved position. **Redraw: TD** and **Redraw: LR** place the flow again
