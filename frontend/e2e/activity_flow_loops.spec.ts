@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 import { exampleProjectFile, fitView, openProject, openView } from './helpers/diagram'
 import {
+  FLOW_LOOPS_DRAG_VIEW,
+  FLOW_LOOPS_ROOT,
   FLOW_LOOPS_VIEW,
   addFlowLoopsModel,
   boxOf,
   edgePath,
   nodeSel,
+  pathReport,
   removeFlowLoopsModel,
   successions,
   type Box,
@@ -77,6 +80,11 @@ async function checkCorridors(
       if (dir === 'TD') expect(p.x + p.width, `${from} loop passes ${n}`).toBeGreaterThanOrEqual(b[n].x + b[n].width)
       else expect(p.y + p.height, `${from} loop passes ${n}`).toBeGreaterThanOrEqual(b[n].y + b[n].height)
     }
+    const report = await pathReport(page.locator('body'), edge.id, [
+      `${FLOW_LOOPS_ROOT}::${from}`,
+      `${FLOW_LOOPS_ROOT}::${to}`,
+    ])
+    expect(report.crossed, `${from} -> ${to} runs through a node`).toEqual([])
     reach.push(dir === 'TD' ? p.x + p.width : p.y + p.height)
   }
   return reach
@@ -112,16 +120,42 @@ for (const dir of ['TD', 'LR'] as const) {
   })
 }
 
+test('a drag in a view without its own layout saves the whole layout', async ({ page }) => {
+  await openView(page, FLOW_LOOPS_DRAG_VIEW)
+  await fitView(page)
+  const before = await boxes(page)
+  const ready = await boxOf(page.locator(nodeSel('ready')))
+  const from = { x: ready.x + ready.width / 2, y: ready.y + ready.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 40, from.y + 30, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(1200)
+
+  await openView(page, FLOW_LOOPS_DRAG_VIEW)
+  await fitView(page)
+  const after = await boxes(page)
+  // Seen from start, every node but the dragged one is where it was: nothing fell back
+  // to the project default row.
+  for (const n of STEPS) {
+    if (n === 'ready') continue
+    expect(after[n].x - after.start.x, `${n} x`).toBeCloseTo(before[n].x - before.start.x, -1)
+    expect(after[n].y - after.start.y, `${n} y`).toBeCloseTo(before[n].y - before.start.y, -1)
+  }
+  expect(new Set(STEPS.map((n) => Math.round(after[n].y / 10))).size).toBeGreaterThan(1)
+})
+
 const UC = 'UseCases::Managing::Charge'
 
-test('the Charge dialog returns its loop to the right of every node in its band', async ({ page }) => {
+test('the Charge dialog returns its loop to the right of its nodes, through none of them', async ({ page }) => {
   await openProject(page, exampleProjectFile('electric_car'))
   await openView(page, 'UseCases::VehicleUseCaseView')
   await fitView(page)
   await page.locator(`.react-flow__node[data-id="${UC}"]`).dblclick()
   const dlg = page.getByRole('dialog', { name: 'Use case UC021 Charge' })
   await expect(dlg.locator('.react-flow__edge')).toHaveCount(8)
-  const loop = await boxOf(dlg.locator(`.react-flow__edge[data-id="${UC}::if_pluggedIn_yes"] path.react-flow__edge-path`).first())
+  const loopId = `${UC}::if_pluggedIn_yes`
+  const loop = await boxOf(dlg.locator(`.react-flow__edge[data-id="${loopId}"] path.react-flow__edge-path`).first())
   const head = await boxOf(dlg.locator(`.react-flow__node[data-id="${UC}::transferEnergy"]`))
   const tail = await boxOf(dlg.locator(`.react-flow__node[data-id="${UC}::pluggedIn"]`))
   for (const name of ['transferEnergy', 'reportCharge', 'pluggedIn']) {
@@ -130,16 +164,24 @@ test('the Charge dialog returns its loop to the right of every node in its band'
     expect(n.y).toBeLessThan(tail.y + tail.height + 1)
     expect(loop.x + loop.width, name).toBeGreaterThanOrEqual(n.x + n.width + 12)
   }
+  const report = await pathReport(dlg, loopId, [`${UC}::pluggedIn`, `${UC}::transferEnergy`])
+  expect(report.crossed).toEqual([])
 })
 
-test('ChargeRealizationView: the loop returns into the right edge of transferEnergy', async ({ page }) => {
+test('ChargeRealizationView: the loop ends at the right side of transferEnergy and crosses no node', async ({ page }) => {
   await openProject(page, exampleProjectFile('electric_car'))
   await openView(page, 'FunctionTraceability::ChargeRealizationView')
   await fitView(page)
   const loops = page.locator('.react-flow__edge[data-id$="if_pluggedIn_yes"]')
   expect(await loops.count()).toBeGreaterThan(0)
-  const loop = await boxOf(loops.first().locator('path.react-flow__edge-path').first())
-  const target = await boxOf(page.locator('.react-flow__node[data-id$="::transferEnergy"]').first())
-  // The arrow ends at the right edge of the step; the corridor lies beyond it.
-  expect(loop.x + loop.width).toBeGreaterThanOrEqual(target.x + target.width - 2)
+  const id = (await loops.first().getAttribute('data-id'))!
+  const target = page.locator('.react-flow__node[data-id$="::transferEnergy"]').first()
+  const tb = await boxOf(target)
+  const report = await pathReport(page.locator('body'), id, [
+    (await target.getAttribute('data-id'))!,
+    (await page.locator('.react-flow__node[data-id$="::pluggedIn"]').first().getAttribute('data-id'))!,
+  ])
+  expect(report.crossed).toEqual([])
+  expect(Math.abs(report.end.x - (tb.x + tb.width))).toBeLessThanOrEqual(2)
+  expect(Math.abs(report.end.y - (tb.y + tb.height / 2))).toBeLessThanOrEqual(2)
 })
