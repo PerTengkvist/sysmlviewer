@@ -7,12 +7,14 @@ import { ActionNode, type ActionNodeData } from './ActionNode'
 import { flowHandleId, flowHandleSide, flowShape, type FlowShape } from './flowHandles'
 
 const SIDES: PortSide[] = ['top', 'right', 'bottom', 'left']
-const SHAPES: FlowShape[] = ['action', 'decision', 'start', 'done']
+const SHAPES: FlowShape[] = ['action', 'decision', 'start', 'done', 'bar', 'merge']
 const DATA: Record<FlowShape, Partial<ActionNodeData>> = {
   action: {},
   decision: { isDecision: true },
   start: { isStart: true },
   done: { isDone: true },
+  bar: { controlKind: 'fork' },
+  merge: { controlKind: 'merge' },
 }
 
 function rendered(shape: FlowShape): Map<string, string> {

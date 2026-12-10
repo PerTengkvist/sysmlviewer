@@ -9,14 +9,35 @@ export const PSEUDO_NODE_SIZE = 28
 /** Box of a decision diamond; its tips sit at the middle of each side. */
 export const DECISION_NODE_SIZE = { width: 120, height: 80 }
 
+/** Box of a merge diamond: it has no label, so it is smaller than a decision. */
+export const MERGE_NODE_SIZE = { width: 48, height: 48 }
+
+/** Thickness of a fork or join bar, across its length. */
+export const BAR_THICKNESS = 8
+/** A bar is at least this long; layout stretches it over its branches. */
+export const BAR_MIN_LENGTH = 80
+/** A saved bar size shorter than this is no length of a bar. */
+const BAR_SAVED_MIN = 40
+
 export type ActionNodeShape = {
   isStart?: boolean
   isDone?: boolean
   isDecision?: boolean
+  /** A fork or join: a thick bar across the flow, `span` long. */
+  isBar?: boolean
+  isMerge?: boolean
+  flowDir?: 'TD' | 'LR'
+  span?: number
+}
+
+/** The length of a bar from a size saved with the view, or undefined when it holds none. */
+export function savedBarSpan(saved: { width?: number; height?: number } | undefined): number | undefined {
+  const length = Math.max(saved?.width ?? 0, saved?.height ?? 0)
+  return length >= BAR_SAVED_MIN ? length : undefined
 }
 
 /**
- * Size of a start, done or decision node: always this one, never a saved
+ * Size of a start, done, decision, merge or bar node: always this one, never a saved
  * size, so an old wide layout still draws start and done as circles. Null for
  * an action box, whose size the caller picks.
  */
@@ -26,6 +47,14 @@ export function fixedActionNodeSize(
   if (shape.isStart || shape.isDone) {
     return { width: PSEUDO_NODE_SIZE, height: PSEUDO_NODE_SIZE }
   }
+  if (shape.isBar) {
+    // Across the flow: wide in TD, tall in LR. Only the length is ever saved.
+    const length = Math.max(BAR_MIN_LENGTH, shape.span ?? 0)
+    return shape.flowDir === 'TD'
+      ? { width: length, height: BAR_THICKNESS }
+      : { width: BAR_THICKNESS, height: length }
+  }
+  if (shape.isMerge) return { ...MERGE_NODE_SIZE }
   if (shape.isDecision) return { ...DECISION_NODE_SIZE }
   return null
 }

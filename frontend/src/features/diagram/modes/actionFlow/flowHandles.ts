@@ -1,20 +1,25 @@
 import type { PortSide } from '../../../../api'
 import type { ActionNodeData } from './ActionNode'
 
-export type FlowShape = 'start' | 'done' | 'decision' | 'action'
+export type FlowShape = 'start' | 'done' | 'decision' | 'action' | 'bar' | 'merge'
 type End = 'source' | 'target'
 
 /** Handle ids by side, in the order top, right, bottom, left; null: the shape has none there. */
 export const FLOW_SIDES: PortSide[] = ['top', 'right', 'bottom', 'left']
+const ACTION_HANDLES = {
+  source: ['out-top', 'out', 'bottom', 'out-left'],
+  target: ['top', 'in-right', 'in-bottom', 'in'],
+}
+const DIAMOND_HANDLES = {
+  source: ['out-top', 'out-right', 'out-bottom', 'out-left'],
+  target: ['in-top', 'in-right', 'in-bottom', 'in-left'],
+}
 const TABLE: Record<FlowShape, Record<End, (string | null)[]>> = {
-  action: {
-    source: ['out-top', 'out', 'bottom', 'out-left'],
-    target: ['top', 'in-right', 'in-bottom', 'in'],
-  },
-  decision: {
-    source: ['out-top', 'out-right', 'out-bottom', 'out-left'],
-    target: ['in-top', 'in-right', 'in-bottom', 'in-left'],
-  },
+  action: ACTION_HANDLES,
+  // A fork or join bar has the handles of an action; a merge those of a decision.
+  bar: ACTION_HANDLES,
+  decision: DIAMOND_HANDLES,
+  merge: DIAMOND_HANDLES,
   start: {
     source: ['out-top', 'out', 'bottom', 'out-left'],
     target: [null, null, null, null],
@@ -31,6 +36,8 @@ export const loopSide = (dir: 'TD' | 'LR'): PortSide => (dir === 'TD' ? 'right' 
 export function flowShape(data: ActionNodeData): FlowShape {
   if (data.isStart) return 'start'
   if (data.isDone) return 'done'
+  if (data.controlKind === 'fork' || data.controlKind === 'join') return 'bar'
+  if (data.controlKind === 'merge') return 'merge'
   return data.isDecision ? 'decision' : 'action'
 }
 

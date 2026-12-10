@@ -149,3 +149,46 @@ describe('ActionNode in a use case realization', () => {
     expect(render({ laneId: 'lane-a' })).toContain('data-lane-id="lane-a"')
   })
 })
+
+describe('ActionNode control nodes', () => {
+  const ACTION_ROW = [
+    'out:source:right',
+    'in:target:left',
+    'bottom:source:bottom',
+    'top:target:top',
+    'in-right:target:right',
+    'in-bottom:target:bottom',
+    'out-top:source:top',
+    'out-left:source:left',
+  ]
+
+  it('draws fork and join as a bar with the whole action handle row', () => {
+    for (const controlKind of ['fork', 'join'] as const) {
+      const html = render({ controlKind, label: '', flowDir: 'TD' })
+      expect(html).toMatch(/<div class="action-bar"[^>]*data-flow="TD"/)
+      expect(html).not.toContain('action-node')
+      expect(handles(html)).toEqual(ACTION_ROW)
+    }
+  })
+
+  it('draws a merge as the decision diamond with its eight handles and no label', () => {
+    const html = render({ controlKind: 'merge', label: '' })
+    expect(html).toContain('action-decision-diamond')
+    expect(html).not.toContain('action-decision-label')
+    expect(html).toContain('action-merge')
+    expect(handles(html)).toEqual(handles(render({ isDecision: true })))
+    expect(handles(html)).toHaveLength(8)
+  })
+
+  it('names the control node in the title of a bar and a merge', () => {
+    expect(render({ controlKind: 'fork', label: 'Fork' })).toContain('title="Fork"')
+    expect(render({ controlKind: 'merge', label: 'Again' })).toContain('title="Again"')
+  })
+
+  it('leaves the label of an anonymous decide out', () => {
+    const html = render({ isDecision: true, controlKind: 'decide', label: '' })
+    expect(html).toContain('action-decision-diamond')
+    expect(html).not.toContain('action-decision-label')
+    expect(render({ isDecision: true, label: 'Ok?' })).toContain('action-decision-label')
+  })
+})
