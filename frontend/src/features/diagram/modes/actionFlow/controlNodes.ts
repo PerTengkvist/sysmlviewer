@@ -8,8 +8,10 @@ export type ControlKind = 'fork' | 'join' | 'merge' | 'decide'
 
 /** `decision` and `condition` are older names of decide. */
 export function controlKind(el: Pick<SemanticElement, 'typeRef'>): ControlKind | null {
-  const t = (el.typeRef || '').toLowerCase()
-  if (t === 'fork' || t === 'join' || t === 'merge') return t
+  // As the backend: fork, join and merge are exact (`action a : Fork` is a user type).
+  const type = el.typeRef || ''
+  if (type === 'fork' || type === 'join' || type === 'merge') return type
+  const t = type.toLowerCase()
   if (t === 'decide' || t === 'decision' || t === 'condition') return 'decide'
   return null
 }

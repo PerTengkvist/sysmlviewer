@@ -27,6 +27,13 @@ describe('controlKind', () => {
     expect(controlKind(el({ typeRef: 'condition' }))).toBe('decide')
   })
 
+  it('matches fork, join and merge exactly, like the backend: a type named Fork is a user type', () => {
+    for (const t of ['Fork', 'Join', 'MERGE', 'Merge']) expect(controlKind(el({ typeRef: t }))).toBeNull()
+    // The decide spellings of old stay case-insensitive.
+    expect(controlKind(el({ typeRef: 'Decide' }))).toBe('decide')
+    expect(controlKind(el({ typeRef: 'Decision' }))).toBe('decide')
+  })
+
   it('is null for a plain action, also one with two outgoing successions', () => {
     expect(controlKind(el({ typeRef: null }))).toBeNull()
     expect(controlKind(el({ typeRef: 'Monitor' }))).toBeNull()
