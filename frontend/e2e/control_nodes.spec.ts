@@ -123,6 +123,38 @@ test('a view laid out top-down reopens top-down, with its bars across the flow',
   }
 })
 
+test('Redraw: Connections leaves and enters the bars on their long sides', async ({ page }) => {
+  await openView(page, 'ControlNodes::WashFlowView')
+  await redraw(page, 'Redraw: TD')
+  await page.getByRole('button', { name: 'Redraw: Connections', exact: true }).click()
+  await page.waitForTimeout(900)
+  const root = page.locator('.react-flow')
+  const res = await page.request.get(`/api/projects/${projectId}/views/${encodeURIComponent('ControlNodes::WashFlowView')}`)
+  const sem = ((await res.json()) as {
+    semantic: Record<string, { id: string; kind: string; sourceId?: string; targetId?: string }>
+  }).semantic
+  const edge = (from: string, to: string) =>
+    Object.values(sem).find((e) => e.kind === 'succession' && e.sourceId === `${WASH}::${from}` && e.targetId === `${WASH}::${to}`)!.id
+  const ends = (id: string) =>
+    page.evaluate((edgeId) => {
+      const p = document.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${edgeId}"] path.react-flow__edge-path`)!
+      const ctm = p.getScreenCTM()!
+      const at = (d: number) => {
+        const q = p.getPointAtLength(d)
+        const t = new DOMPoint(q.x, q.y).matrixTransform(ctm)
+        return { x: t.x, y: t.y }
+      }
+      return { start: at(0), end: at(p.getTotalLength()) }
+    }, id)
+  const fork = await shapeBox(root, 'fork1', WASH, '.action-bar')
+  const join = await shapeBox(root, 'rinsed', WASH, '.action-bar')
+  // The fork's lines leave its bottom side, the join's lines enter its top side.
+  expect(Math.abs((await ends(edge('fork1', 'spray'))).start.y - (fork.y + fork.height))).toBeLessThanOrEqual(3)
+  expect(Math.abs((await ends(edge('fork1', 'sweep'))).start.y - (fork.y + fork.height))).toBeLessThanOrEqual(3)
+  expect(Math.abs((await ends(edge('spray', 'rinsed'))).end.y - join.y)).toBeLessThanOrEqual(3)
+  expect(Math.abs((await ends(edge('sweep', 'rinsed'))).end.y - join.y)).toBeLessThanOrEqual(3)
+})
+
 test('the WashCar dialog draws the same shapes, with the branches side by side and the join under both', async ({ page }) => {
   await openView(page, 'ControlNodes::WashUseCaseView')
   await fitView(page)
