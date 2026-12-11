@@ -30,6 +30,22 @@ export type ActionNodeShape = {
   span?: number
 }
 
+/** A box this thin, or this much longer than wide, is a bar (a little more than BAR_THICKNESS). */
+const BAR_THIN = BAR_THICKNESS + 4
+const BAR_ASPECT = 4
+
+/**
+ * The direction a saved box of a fork or join says its flow has: TD for a wide bar, LR for a tall
+ * one. Null for a box that is no bar (a view saved before bars drew them as a diamond or a box).
+ */
+export function barDirection(box: { width?: number; height?: number } | undefined): 'TD' | 'LR' | null {
+  const { width = 0, height = 0 } = box ?? {}
+  const short = Math.min(width, height)
+  const long = Math.max(width, height)
+  if (!short || long === short || (short > BAR_THIN && long < BAR_ASPECT * short)) return null
+  return width > height ? 'TD' : 'LR'
+}
+
 /** The length of a bar from a size saved with the view, or undefined when it holds none. */
 export function savedBarSpan(saved: { width?: number; height?: number } | undefined): number | undefined {
   const length = Math.max(saved?.width ?? 0, saved?.height ?? 0)

@@ -79,6 +79,20 @@ function wash(extraSuccessions: Succ[] = [], performers = false): ViewPayload {
 
 const id = (n: string) => `${root}::${n}`
 
+/** start > fork > spray, sweep > join > done: every edge touches a bar (the shape of Washer::rinseFlow). */
+function barOnlyFlow(): ViewPayload {
+  const view = wash()
+  for (const k of Object.keys(view.semantic)) {
+    if (k !== root && !/::(start|fork1|spray|sweep|rinsed|done|succ[1-7])$/.test(k)) {
+      delete view.semantic[k]
+      view.semantic[root].children = view.semantic[root].children.filter((c) => c !== k)
+    }
+  }
+  view.semantic[id('succ6')].targetId = id('done')
+  view.semantic[id('succ6')].sourceId = id('rinsed')
+  return view
+}
+
 describe('buildActionFlowGraph with control nodes', () => {
   it('reopens a saved top-down flow top-down, though its branches lie far apart', () => {
     const view = wash()
@@ -226,16 +240,7 @@ describe('buildActionFlowGraph with control nodes', () => {
 
   for (const dir of ['TD', 'LR'] as const) {
     it(`reopens a ${dir} flow in which every edge touches a bar as ${dir}`, () => {
-      // start > fork > a, b > join > done (the shape of Washer::rinseFlow).
-      const view = wash()
-      for (const k of Object.keys(view.semantic)) {
-        if (k !== root && !/::(start|fork1|spray|sweep|rinsed|done|succ[1-7])$/.test(k)) {
-          delete view.semantic[k]
-          view.semantic[root].children = view.semantic[root].children.filter((c) => c !== k)
-        }
-      }
-      view.semantic[id('succ6')].targetId = id('done')
-      view.semantic[id('succ6')].sourceId = id('rinsed')
+      const view = barOnlyFlow()
       const laid = buildActionFlowGraph(view, 'light', dir)
       view.hasViewLayout = true
       for (const n of laid.nodes) {
@@ -283,5 +288,21 @@ describe('buildActionFlowGraph with control nodes', () => {
     const join = nodes.find((n) => n.id === id('rinsed'))!
     expect(join.data).toMatchObject({ controlKind: 'join', isDone: false })
     expect(nodes.find((n) => n.id === id('fork1'))!.data).toMatchObject({ controlKind: 'fork', isStart: false })
+  })
+
+  it('reopens a legacy LR flow whose fork and join were saved as a diamond and a box as LR', () => {
+    // Saved between phase 2 and the bars: no bar yet, so the fork is a 120 x 80 diamond and the join a box.
+    const view = barOnlyFlow()
+    const laid = buildActionFlowGraph(view, 'light', 'LR')
+    view.hasViewLayout = true
+    for (const n of laid.nodes) {
+      const legacy = n.id === id('fork1') ? [120, 80] : n.id === id('rinsed') ? [150, 56] : [Number(n.style!.width), Number(n.style!.height)]
+      view.visualization.nodes[n.id] = {
+        artifactId: n.id, x: n.position.x, y: n.position.y, width: legacy[0], height: legacy[1],
+        symbolRef: 'action', side: null, offset: null,
+      }
+    }
+    const reopened = buildActionFlowGraph(view, 'light', 'LR')
+    expect(reopened.nodes.every((n) => (n.data as ActionNodeData).flowDir === 'LR')).toBe(true)
   })
 })

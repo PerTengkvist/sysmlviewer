@@ -3,6 +3,7 @@ import type { PortSide, VisualizationEdge } from '../../../../api'
 import { isDecisionNode, nodeSize } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, routeFlowLoops, savedFlowDir, type FlowDirection } from '../../layout/flowLayout'
 import type { ActionNodeData } from './ActionNode'
+import { barDirection } from './actionNodeSize'
 import { FLOW_SIDES, flowHandleId, flowShape, loopSide } from './flowHandles'
 
 const VECTOR: Record<PortSide, [number, number]> = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] }
@@ -89,8 +90,7 @@ export function redrawFlowConnections(
       const n = byId.get(id)
       const kind = (n?.data as ActionNodeData | undefined)?.controlKind
       if (!n || (kind !== 'fork' && kind !== 'join')) return undefined
-      const { width, height } = nodeSize(n)
-      return width > height ? 'TD' : height > width ? 'LR' : null
+      return barDirection(nodeSize(n))
     }) ??
     ((nodes.find((n) => (n.data as ActionNodeData).flowDir)?.data as ActionNodeData | undefined)?.flowDir ?? 'LR')
 

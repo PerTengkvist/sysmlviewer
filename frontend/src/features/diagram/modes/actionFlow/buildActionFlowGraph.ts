@@ -8,7 +8,7 @@ import { orientEdgeHandles } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, layoutFlow, routeFlowLoops, savedFlowDir, stretchBars, type FlowLayoutParams } from '../../layout/flowLayout'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { ActionNodeData } from './ActionNode'
-import { fixedActionNodeSize, savedBarSpan } from './actionNodeSize'
+import { barDirection, fixedActionNodeSize, savedBarSpan } from './actionNodeSize'
 import { branchHints, controlKind, isAnonymousControl } from './controlNodes'
 import { flowHandleId, flowShape, loopSide } from './flowHandles'
 
@@ -147,8 +147,7 @@ export function buildActionFlowGraph(
         actions
           .filter((a) => ['fork', 'join'].includes(controlKind(a) ?? ''))
           .map((a) => {
-            const { width = 0, height = 0 } = saved[a.id] ?? {}
-            return [a.id, width > height ? 'TD' : height > width ? 'LR' : null] as const
+            return [a.id, barDirection(saved[a.id])] as const
           }),
       )
       flowDir = savedFlowDir(center, flowEdges, feedback, (id) => bars.get(id)) ?? flowDir

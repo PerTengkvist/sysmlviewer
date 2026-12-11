@@ -6,6 +6,7 @@ import {
   MERGE_NODE_SIZE,
   PSEUDO_NODE_SIZE,
   fixedActionNodeSize,
+  barDirection,
   savedBarSpan,
 } from './actionNodeSize'
 
@@ -61,5 +62,21 @@ describe('savedBarSpan', () => {
     expect(savedBarSpan({ width: 30, height: 30 })).toBeUndefined()
     expect(savedBarSpan(undefined)).toBeUndefined()
     expect(savedBarSpan({})).toBeUndefined()
+  })
+})
+
+describe('barDirection', () => {
+  it('reads TD from a wide bar and LR from a tall one', () => {
+    expect(barDirection({ width: 460, height: 8 })).toBe('TD')
+    expect(barDirection({ width: 8, height: 460 })).toBe('LR')
+    expect(barDirection({ width: 80, height: 10 })).toBe('TD')
+  })
+
+  it('says nothing of a box that is no bar, such as the diamond or box a legacy view saved', () => {
+    expect(barDirection({ width: 120, height: 80 })).toBeNull()
+    expect(barDirection({ width: 150, height: 56 })).toBeNull()
+    expect(barDirection({ width: 8, height: 8 })).toBeNull()
+    expect(barDirection({})).toBeNull()
+    expect(barDirection(undefined)).toBeNull()
   })
 })
