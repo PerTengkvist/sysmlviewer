@@ -222,4 +222,32 @@ describe('buildActionFlowGraph with control nodes', () => {
       expect([reopened.sourceHandle, reopened.targetHandle], e.id).toEqual([e.sourceHandle, e.targetHandle])
     }
   })
+
+  for (const dir of ['TD', 'LR'] as const) {
+    it(`reopens a ${dir} flow in which every edge touches a bar as ${dir}`, () => {
+      // start > fork > a, b > join > done (the shape of Washer::rinseFlow).
+      const view = wash()
+      for (const k of Object.keys(view.semantic)) {
+        if (k !== root && !/::(start|fork1|spray|sweep|rinsed|done|succ[1-7])$/.test(k)) {
+          delete view.semantic[k]
+          view.semantic[root].children = view.semantic[root].children.filter((c) => c !== k)
+        }
+      }
+      view.semantic[id('succ6')].targetId = id('done')
+      view.semantic[id('succ6')].sourceId = id('rinsed')
+      const laid = buildActionFlowGraph(view, 'light', dir)
+      view.hasViewLayout = true
+      for (const n of laid.nodes) {
+        view.visualization.nodes[n.id] = {
+          artifactId: n.id, x: n.position.x, y: n.position.y, width: Number(n.style!.width),
+          height: Number(n.style!.height), symbolRef: 'action', side: null, offset: null,
+        }
+      }
+      // The canvas starts every view in the other direction.
+      const reopened = buildActionFlowGraph(view, 'light', dir === 'TD' ? 'LR' : 'TD')
+      expect(reopened.nodes.every((n) => (n.data as ActionNodeData).flowDir === dir)).toBe(true)
+      const fork = reopened.nodes.find((n) => n.id === id('fork1'))!
+      expect(Number(fork.style!.width) > Number(fork.style!.height)).toBe(dir === 'TD')
+    })
+  }
 })

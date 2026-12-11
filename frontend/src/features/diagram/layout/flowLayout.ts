@@ -392,26 +392,38 @@ export function routeFlowLoops(
 /**
  * Direction of a laid-out flow: TD when its edges mostly run down, LR when
  * they mostly run right, from the centres of their ends. A loop edge runs
- * against the flow and is not counted, nor is an edge at a node `skip` names (a bar).
+ * against the flow and is not counted, nor is an edge at a bar (`bar` gives the direction its
+ * box says, or undefined for a node that is none); when only bar edges are left, the bars decide.
  * Null when nothing runs anywhere.
  */
 export function savedFlowDir(
   center: (id: string) => { x: number; y: number } | undefined,
   edges: Pick<Edge, 'id' | 'source' | 'target'>[],
   feedback: Set<string>,
-  skip: (id: string) => boolean = () => false,
+  bar: (id: string) => FlowDirection | null | undefined = () => undefined,
 ): FlowDirection | null {
   let dx = 0
   let dy = 0
+  let td = 0
+  let lr = 0
   for (const e of edges) {
-    // The edges of a bar run sideways to its branches whatever the flow does.
-    if (feedback.has(e.id) || skip(e.source) || skip(e.target)) continue
+    if (feedback.has(e.id)) continue
+    // The edges of a bar run sideways to its branches whatever the flow does: they do not
+    // count, but each says which way its bar lies (wide: TD, tall: LR) in case none else is left.
+    const ends = [bar(e.source), bar(e.target)]
+    if (ends.some((d) => d !== undefined)) {
+      for (const d of ends) {
+        if (d === 'TD') td++
+        else if (d === 'LR') lr++
+      }
+      continue
+    }
     const a = center(e.source)
     const b = center(e.target)
     if (!a || !b) continue
     dx += Math.abs(b.x - a.x)
     dy += Math.abs(b.y - a.y)
   }
-  if (dx === 0 && dy === 0) return null
+  if (dx === 0 && dy === 0) return td === lr ? null : td > lr ? 'TD' : 'LR'
   return dy > dx ? 'TD' : 'LR'
 }

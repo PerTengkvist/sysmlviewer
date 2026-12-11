@@ -374,17 +374,31 @@ describe('savedFlowDir', () => {
     expect(savedFlowDir(pos, [], new Set())).toBeNull()
   })
 
-  it('does not count the edges of the nodes it is told to skip', () => {
-    // A fork over two far apart branches: its edges run sideways whatever the flow does.
+  it('does not count the edges of a bar, which run sideways whatever the flow does', () => {
     const at: Record<string, { x: number; y: number }> = {
       a: { x: 0, y: 0 }, bar: { x: 0, y: 60 }, l: { x: -400, y: 120 }, r: { x: 400, y: 120 },
     }
     const edges = [e('a', 'bar'), e('bar', 'l'), e('bar', 'r')]
     expect(savedFlowDir((id) => at[id], edges, new Set())).toBe('LR')
-    expect(savedFlowDir((id) => at[id], edges, new Set(), (id) => id === 'bar')).toBeNull()
+    const wide = (id: string) => (id === 'bar' ? ('TD' as const) : undefined)
     const more = [...edges, e('l', 'z')]
     const withZ = { ...at, z: { x: -400, y: 220 } }
-    expect(savedFlowDir((id) => withZ[id], more, new Set(), (id) => id === 'bar')).toBe('TD')
+    expect(savedFlowDir((id) => withZ[id], more, new Set(), wide)).toBe('TD')
+  })
+
+  it('takes the direction of the bars when every edge touches one', () => {
+    // start > fork > a, b > join > done: all edges are at a bar.
+    const at: Record<string, { x: number; y: number }> = {
+      s: { x: 0, y: 0 }, f: { x: 0, y: 60 }, a: { x: -200, y: 120 }, b: { x: 200, y: 120 },
+      j: { x: 0, y: 180 }, d: { x: 0, y: 240 },
+    }
+    const edges = [e('s', 'f'), e('f', 'a'), e('f', 'b'), e('a', 'j'), e('b', 'j'), e('j', 'd')]
+    const bars = (dir: 'TD' | 'LR' | null) => (id: string) => (id === 'f' || id === 'j' ? dir : undefined)
+    expect(savedFlowDir((id) => at[id], edges, new Set(), bars('TD'))).toBe('TD')
+    const flipped = Object.fromEntries(Object.entries(at).map(([k, v]) => [k, { x: v.y, y: v.x }]))
+    expect(savedFlowDir((id) => flipped[id], edges, new Set(), bars('LR'))).toBe('LR')
+    // A bar that says nothing (a square box) leaves it open.
+    expect(savedFlowDir((id) => at[id], edges, new Set(), bars(null))).toBeNull()
   })
 
   it('skips an edge with an end that has no position', () => {

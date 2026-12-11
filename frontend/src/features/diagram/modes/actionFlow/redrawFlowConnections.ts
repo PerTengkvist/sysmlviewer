@@ -72,8 +72,11 @@ export function redrawFlowConnections(
   const feedback = feedbackEdgeIds(plain, opts.startId, opts.order)
   const dir: FlowDirection =
     savedFlowDir(centre, plain, feedback, (id) => {
-      const kind = (byId.get(id)?.data as ActionNodeData | undefined)?.controlKind
-      return kind === 'fork' || kind === 'join'
+      const n = byId.get(id)
+      const kind = (n?.data as ActionNodeData | undefined)?.controlKind
+      if (!n || (kind !== 'fork' && kind !== 'join')) return undefined
+      const { width, height } = nodeSize(n)
+      return width > height ? 'TD' : height > width ? 'LR' : null
     }) ??
     ((nodes.find((n) => (n.data as ActionNodeData).flowDir)?.data as ActionNodeData | undefined)?.flowDir ?? 'LR')
 
