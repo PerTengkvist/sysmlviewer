@@ -41,9 +41,16 @@ def test_inventory_examples():
     assert car == {"enum", "metadata"}
     # `join`, `if` and `else` start statements of control_nodes.sysml, which the parser reads
     # since control-nodes step 10 (it has no warnings); the others are what the parser skips.
-    assert diagrams == {"in", "out", "item", "metadata", "join", "if", "else"}
+    # `entry`, `do`, `exit` and `accept` start statements of state_transitions.sysml, which
+    # the parser reads since control-nodes steps 21 and 22 (it has no warnings).
+    assert diagrams == {
+        "in", "out", "item", "metadata", "join", "if", "else", "entry", "do", "exit", "accept"
+    }
     assert {rel for rel, _, w in found if w in {"join", "if", "else"}} == {
         "diagrams/control_nodes.sysml"
+    }
+    assert {rel for rel, _, w in found if w in {"entry", "do", "exit", "accept"}} == {
+        "diagrams/state_transitions.sysml"
     }
     words = _by_word(found)
     assert sorted(words["in"]) == [("diagrams/hbox.sysml", 3), ("diagrams/vehicle2.sysml", 15),

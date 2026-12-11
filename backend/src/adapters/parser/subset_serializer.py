@@ -300,7 +300,21 @@ def _emit_element(
         tgt = semantic.get(el.target_id) if el.target_id else None
         src_n = src.name if src else (el.source_id or "?").split("::")[-1]
         tgt_n = tgt.name if tgt else (el.target_id or "?").split("::")[-1]
-        lines.append(f"{pad}transition {el.name} from {src_n} to {tgt_n};")
+        clauses = "".join(
+            f" {word} {text}"
+            for word, text in (("accept", el.trigger), ("if", el.guard), ("do", el.effect))
+            if text
+        )
+        lines.append(f"{pad}transition {el.name} first {src_n}{clauses} then {tgt_n};")
+        return
+
+    if el.kind == ArtifactKind.ACTION and _state_action_keyword(semantic, el):
+        keyword = _state_action_keyword(semantic, el)
+        if el.type_ref == el.name:  # a reference to an action declared elsewhere
+            lines.append(f"{pad}{keyword} {el.name};")
+        else:
+            type_bit = f" : {el.type_ref}" if el.type_ref else ""
+            lines.append(f"{pad}{keyword} action {el.name}{type_bit};")
         return
 
     if el.kind == ArtifactKind.ACTOR:
@@ -423,6 +437,54 @@ def _message_end(occ_id: str, part_id: str | None, event_id: str | None) -> str:
     return path
 
 
+_STATE_ACTION_KEYWORDS = ("entry", "do", "exit")
+
+
+def _state_action_keyword(
+    semantic: dict[str, SemanticElement], el: SemanticElement
+) -> str | None:
+    """`entry`, `do` or `exit` for an action that is a state's entry/do/exit action."""
+    parent = semantic.get(el.parent_id or "")
+    if el.kind != ArtifactKind.ACTION or parent is None or parent.kind != ArtifactKind.STATE:
+        return None
+    return next((kw for kw in _STATE_ACTION_KEYWORDS if kw in el.metadata_keywords), None)
+
+
+def _emit_state_preamble(
+    semantic: dict[str, SemanticElement],
+    el: SemanticElement,
+    children: list[SemanticElement],
+    lines: list[str],
+    indent: int,
+) -> list[SemanticElement]:
+    """Write a state body's `entry; then S;` and entry/do/exit actions first.
+
+    The initial pseudo state and its transition are written as `entry; then S;`, not as
+    elements. Returns the children that are left for the ordinary order.
+    """
+    pad = "  " * indent
+    initial = {c.id for c in children if c.kind == ArtifactKind.STATE and c.type_ref == "initial"}
+    starts = [
+        c for c in children if c.kind == ArtifactKind.TRANSITION and c.source_id in initial
+    ]
+    actions = [c for c in children if _state_action_keyword(semantic, c)]
+    entries = [c for c in actions if _state_action_keyword(semantic, c) == "entry"]
+    for action in entries:
+        _emit_element(semantic, action, lines, indent)
+    if starts:
+        if not entries:
+            lines.append(f"{pad}entry;")
+        tgt = semantic.get(starts[0].target_id or "")
+        lines.append(
+            f"{pad}then {tgt.name if tgt else (starts[0].target_id or '?').split('::')[-1]};"
+        )
+    for action in actions:
+        if action not in entries:
+            _emit_element(semantic, action, lines, indent)
+    handled = {c.id for c in actions} | initial | {c.id for c in starts[:1]}
+    return [c for c in children if c.id not in handled]
+
+
 def _abstract_prefix(el: SemanticElement) -> str:
     return "abstract " if el.is_abstract else ""
 
@@ -452,6 +514,8 @@ def _emit_children(
         if not child or child.kind in skip_kinds:
             continue
         children.append(child)
+    if el.kind == ArtifactKind.STATE:
+        children = _emit_state_preamble(semantic, el, children, lines, indent)
     # Stable order: parts, ports, attributes, connections, views
     order = {
         ArtifactKind.PART: 0,
