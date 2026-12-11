@@ -111,6 +111,18 @@ test('Redraw: TD lays the bars across the flow, the branches in a row and the lo
   expect(Math.abs(end.y - (again.y + again.height / 2))).toBeLessThanOrEqual(3)
 })
 
+test('a view laid out top-down reopens top-down, with its bars across the flow', async ({ page }) => {
+  await openView(page, 'ControlNodes::WashFlowView')
+  await redraw(page, 'Redraw: TD')
+  await openView(page, 'ControlNodes::WashFlowView')
+  await fitView(page)
+  const root = page.locator('.react-flow')
+  for (const name of ['fork1', 'rinsed']) {
+    const bar = await shapeBox(root, name, WASH, '.action-bar')
+    expect(bar.width, `${name} still lies across`).toBeGreaterThanOrEqual(4 * bar.height)
+  }
+})
+
 test('the WashCar dialog draws the same shapes, with the branches side by side and the join under both', async ({ page }) => {
   await openView(page, 'ControlNodes::WashUseCaseView')
   await fitView(page)
