@@ -118,7 +118,9 @@ def test_driver_actions_are_acknowledged():
 def test_interaction_docs_state_pre_and_post_conditions():
     elements = _load()
     states = {
-        e.name for e in elements.values() if e.kind == ArtifactKind.STATE and e.parent_id == MODES
+        e.name
+        for e in elements.values()
+        if e.kind == ArtifactKind.STATE and e.parent_id == MODES and e.type_ref != "initial"
     }
     assert states == {"Locked", "Unlocked", "Ready", "Driving", "Parked", "Charging"}
     pattern = re.compile(r"Precondition (\w+)\. Postcondition (\w+)\.")
@@ -133,7 +135,11 @@ def test_vehicle_modes_transitions_map_to_sequences():
     elements = _load()
     interactions = _interactions(elements)
     transitions = [
-        e for e in elements.values() if e.kind == ArtifactKind.TRANSITION and e.parent_id == MODES
+        e
+        for e in elements.values()
+        if e.kind == ArtifactKind.TRANSITION
+        and e.parent_id == MODES
+        and elements[e.source_id].type_ref != "initial"  # the one from the initial state
     ]
     assert len(transitions) >= 8
     for t in transitions:
@@ -145,6 +151,48 @@ def test_vehicle_modes_transitions_map_to_sequences():
         assert f"Precondition {pre}. Postcondition {post}." in doc, (t.name, doc)
 
 
+def test_vehicle_modes_initial_is_locked():
+    elements = _load()
+    entry = elements[f"{MODES}::entry"]
+    assert (entry.kind, entry.type_ref) == (ArtifactKind.STATE, "initial")
+    start = elements[f"{MODES}::entry_Locked"]
+    assert (start.kind, start.source_id, start.target_id) == (
+        ArtifactKind.TRANSITION, entry.id, f"{MODES}::Locked"
+    )
+    assert (start.trigger, start.guard, start.effect) == (None, None, None)
+
+
+# The ids and ends of VehicleModes on main, before the transitions were written
+# `first A then B;` and the initial state was added: saved geometry keys on them.
+MODES_ON_MAIN = {
+    "Locked": None, "Unlocked": None, "Ready": None, "Driving": None, "Parked": None,
+    "Charging": None,
+    "unlock": ("Locked", "Unlocked"),
+    "lock": ("Unlocked", "Locked"),
+    "startVehicle": ("Unlocked", "Ready"),
+    "changeGear": ("Ready", "Driving"),
+    "park": ("Driving", "Parked"),
+    "stopVehicle": ("Parked", "Unlocked"),
+    "charge": ("Unlocked", "Charging"),
+    "endCharge": ("Charging", "Unlocked"),
+}
+
+
+def test_ids_unchanged():
+    elements = _load()
+    for name, ends in MODES_ON_MAIN.items():
+        el = elements[f"{MODES}::{name}"]
+        if ends:
+            assert el.kind == ArtifactKind.TRANSITION, name
+            assert (el.source_id, el.target_id) == tuple(f"{MODES}::{n}" for n in ends), name
+        else:
+            assert el.kind == ArtifactKind.STATE, name
+    added = {
+        e.id for e in elements.values() if e.parent_id == MODES
+    } - {f"{MODES}::{n}" for n in MODES_ON_MAIN}
+    assert added == {f"{MODES}::entry", f"{MODES}::entry_Locked"}
+
+
 def test_state_view_renders(tmp_path):
     repo, project, service = open_example_copy(ROOT, tmp_path)
     view = service.get_view(project.id, "Dynamics::VehicleModesView")
@@ -154,7 +202,7 @@ def test_state_view_renders(tmp_path):
         sum(
             1
             for e in view["semantic"].values()
-            if e["kind"] == "state" and e["parentId"] == MODES
+            if e["kind"] == "state" and e["parentId"] == MODES and e.get("typeRef") != "initial"
         )
         == 6
     )

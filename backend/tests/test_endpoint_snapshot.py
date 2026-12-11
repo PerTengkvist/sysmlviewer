@@ -584,8 +584,11 @@ ACCEPTED_DIFFS.add("file:examples/diagrams/control_nodes.sysml: key added")
 
 # Control-nodes plan, phase 4: examples/diagrams/state_transitions.sysml (LampModes with an
 # initial state, state actions, a full transition and a target transition), and the initial
-# state `Dynamics::VehicleModes::entry` of the migrated electric car. Parses without warnings.
+# state `Dynamics::VehicleModes::entry` of the migrated electric car (the file's other ids and
+# transitions keep their ids). Parses without warnings.
 _STATE_ADDED = [
+    "Dynamics::VehicleModes::entry",
+    "Dynamics::VehicleModes::entry_Locked",
     "StateTransitions",
     "StateTransitions::LampModes",
     "StateTransitions::LampModes::Off",
@@ -602,14 +605,27 @@ _STATE_ADDED = [
     "StateTransitions::Timeout",
 ]
 _STATE_RELATIONS = [
+    "Dynamics::VehicleModes::entry_Locked",
     "StateTransitions::LampModes::entry_Off",
     "StateTransitions::LampModes::t1",
     "StateTransitions::LampModes::turnOn",
 ]
 for _id in _STATE_ADDED:
-    ACCEPTED_DIFFS.add(f"project:examples/diagrams: element id added {_id!r}")
+    _scopes = (
+        ("project:examples/electric_car", _SEQ_FILE)
+        if _id.startswith("Dynamics")
+        else ("project:examples/diagrams",)
+    )
+    for _scope in _scopes:
+        ACCEPTED_DIFFS.add(f"{_scope}: element id added {_id!r}")
 for _id in _STATE_RELATIONS:
-    ACCEPTED_DIFFS.add(f"project:examples/diagrams: relation added {_id!r}")
+    _scopes = (
+        ("project:examples/electric_car", _SEQ_FILE)
+        if _id.startswith("Dynamics")
+        else ("project:examples/diagrams",)
+    )
+    for _scope in _scopes:
+        ACCEPTED_DIFFS.add(f"{_scope}: relation added {_id!r}")
 ACCEPTED_DIFFS.add("file:examples/diagrams/state_transitions.sysml: key added")
 
 _LINE_PREFIX = re.compile(r"^line \d+: ")

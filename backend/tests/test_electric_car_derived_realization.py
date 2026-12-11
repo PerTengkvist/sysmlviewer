@@ -178,9 +178,13 @@ PHASE_C_VIEWS = frozenset({
 
 
 # Elements the control-nodes plan adds to the car: `enum def FailureKind` is read as an
-# attribute definition (phase 1). No tree reaches it.
+# attribute definition (phase 1); `VehicleModes` gets an initial state and its transition
+# (phase 4, `entry; then Locked;`). No tree reaches them: states and transitions are not
+# owned kinds of the dependency tree.
 CTRL_PLAN_ADDED = frozenset({
     "FailureModel::FailureKind",
+    "Dynamics::VehicleModes::entry",
+    "Dynamics::VehicleModes::entry_Locked",
 })
 
 

@@ -18,6 +18,7 @@ package Dynamics {
 
   state def VehicleModes {
     doc /* Modes of the car. Locked is the resting state. Unlocked lets occupants in. Ready means the immobilizer is released and high voltage is on. Driving means a gear other than park is selected. Parked is Ready with park selected. Charging is Unlocked with a charger connected. */
+    entry; then Locked;
     state Locked;
     state Unlocked;
     state Ready;
