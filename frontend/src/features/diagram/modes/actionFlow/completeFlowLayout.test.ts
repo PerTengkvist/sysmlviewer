@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
 import type { VisualizationNode } from '../../../../api'
+import { savedBarSpan } from './actionNodeSize'
 import { completeFlowLayoutPatch, flowConnectionsNodePatch, restoredNodePatch } from './completeFlowLayout'
 
 const node = (id: string, x: number, y: number): Node => ({
@@ -66,5 +67,16 @@ describe('flowConnectionsNodePatch', () => {
 
   it('saves no position when the view has a layout', () => {
     expect(flowConnectionsNodePatch(NODES, true)).toEqual({})
+  })
+})
+
+describe('stretched bars in a saved layout', () => {
+  it('the first position save keeps the stretched size of a bar, and the length is read back', () => {
+    const bar: Node = { id: 'fork1', position: { x: 10, y: 20 }, style: { width: 460, height: 8 }, data: { controlKind: 'fork' } }
+    const other = node('b', 30, 40)
+    const patch = { b: { artifactId: 'b', x: 99, y: 98 } }
+    const out = completeFlowLayoutPatch(patch, [bar, other], false)
+    expect(out.fork1).toMatchObject({ x: 10, y: 20, width: 460, height: 8 })
+    expect(savedBarSpan(out.fork1 as { width?: number; height?: number })).toBe(460)
   })
 })

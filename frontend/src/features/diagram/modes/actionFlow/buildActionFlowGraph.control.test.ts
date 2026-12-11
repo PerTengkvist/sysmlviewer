@@ -274,4 +274,14 @@ describe('buildActionFlowGraph with control nodes', () => {
       }
     })
   }
+
+  it('an explicit control type wins over a marker name: join stop; is a bar, not done', () => {
+    const view = wash()
+    view.semantic[id('rinsed')] = { ...view.semantic[id('rinsed')], name: 'stop' }
+    view.semantic[id('fork1')] = { ...view.semantic[id('fork1')], name: 'start' }
+    const { nodes } = buildActionFlowGraph(view, 'light', 'TD')
+    const join = nodes.find((n) => n.id === id('rinsed'))!
+    expect(join.data).toMatchObject({ controlKind: 'join', isDone: false })
+    expect(nodes.find((n) => n.id === id('fork1'))!.data).toMatchObject({ controlKind: 'fork', isStart: false })
+  })
 })

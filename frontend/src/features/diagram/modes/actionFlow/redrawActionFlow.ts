@@ -16,13 +16,6 @@ export function flowStartId(nodes: Node[], edges: Edge[]): string | undefined {
   )?.id
 }
 
-/**
- * Redraw: TD / LR of an action flow: places the steps as a flow (loops
- * left out of the layering, start first, done last, branches in lanes) and
- * orients the handles, with loops returning in a corridor beside the flow.
- * The edges are in model order. The sides saved by Redraw: Connections are
- * cleared (`edgePatch`).
- */
 /** A bar across `dir` at its shortest: it is stretched over its branches after the layout. */
 function shortBars(nodes: Node[], dir: RedrawDirection): Node[] {
   return nodes.map((n) => {
@@ -35,6 +28,13 @@ function shortBars(nodes: Node[], dir: RedrawDirection): Node[] {
   })
 }
 
+/**
+ * Redraw: TD / LR of an action flow: places the steps as a flow (loops
+ * left out of the layering, start first, done last, branches in lanes) and
+ * orients the handles, with loops returning in a corridor beside the flow.
+ * The edges are in model order. The sides saved by Redraw: Connections are
+ * cleared (`edgePatch`).
+ */
 export function redrawActionFlow(
   nodes: Node[],
   edges: Edge[],

@@ -506,4 +506,19 @@ describe('fork and join', () => {
     expect(centre(nodes[1], pos.m).x).toBeCloseTo((centre(nodes[2], pos.a).x + centre(nodes[3], pos.b).x) / 2)
     expect(pos.m.y).toBeGreaterThan(pos.a.y)
   })
+
+  it('a decide with three guarded branches puts the middle one in the middle lane', () => {
+    const nodes = [node('start', 'start'), node('g', 'decision'), node('a'), node('b'), node('c'), node('done', 'done')]
+    const edges = [
+      e('start', 'g'), yes('g', 'a'), e('g', 'b'), no('g', 'c'),
+      e('a', 'done'), e('b', 'done'), e('c', 'done'),
+    ]
+    const pos = layoutFlow(nodes, edges, 'start', { ...OPTS, dir: 'TD' })
+    const x = (id: string) => centre(nodes.find((n) => n.id === id)!, pos[id]).x
+    expect(x('a')).toBeLessThan(x('b'))
+    expect(x('b')).toBeLessThan(x('c'))
+    expect(x('b')).toBeCloseTo(x('g'))
+    expect(x('a') + x('c')).toBeCloseTo(2 * x('g'))
+    expect(overlaps(nodes, pos)).toEqual([])
+  })
 })

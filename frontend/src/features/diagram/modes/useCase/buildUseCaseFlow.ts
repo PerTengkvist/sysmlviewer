@@ -117,7 +117,7 @@ export function buildUseCaseFlow(
   const successions = kids.filter((e) => e.kind === 'succession')
   const actionLinks: string[] = []
 
-  type FlowStep = { id: string; label: string; kind: string; expandOf?: string; anonymous?: boolean }
+  type FlowStep = { id: string; label: string; kind: string; expandOf?: string }
   const steps: FlowStep[] = []
   const seen = new Set<string>()
 

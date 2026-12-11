@@ -16,13 +16,6 @@ export function controlKind(el: Pick<SemanticElement, 'typeRef'>): ControlKind |
   return null
 }
 
-/** The start and done markers, by name or type. */
-export function isMarker(el: Pick<SemanticElement, 'name' | 'typeRef'>): boolean {
-  const lower = el.name.toLowerCase()
-  const t = (el.typeRef || '').toLowerCase()
-  return lower === 'start' || t === 'start' || lower === 'done' || lower === 'end' || lower === 'stop' || t === 'done'
-}
-
 /** A control node the author did not name (`then fork;` is `fork1`): it has no label. */
 export function isAnonymousControl(el: Pick<SemanticElement, 'name'>): boolean {
   return /^(fork|join|merge|decide)\d+$/.test(el.name)

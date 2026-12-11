@@ -165,8 +165,11 @@ export function buildActionFlowGraph(
 
   const nodes: Node[] = actions.map((act) => {
     const viz = visualization.nodes[act.id]
-    const startNode = isStartEl(act)
-    const doneNode = isDoneEl(act)
+    // An explicit fork, join or merge is that, whatever its name (`join stop;`).
+    const control = controlKind(act)
+    const named = control === 'fork' || control === 'join' || control === 'merge'
+    const startNode = !named && isStartEl(act)
+    const doneNode = !named && isDoneEl(act)
     const outCount = (outs.get(act.id) || []).length
     const kind = startNode || doneNode ? null : controlKind(act)
     // A control node is what its type says, however many successions leave it.

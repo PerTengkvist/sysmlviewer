@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SemanticElement } from '../../../../api'
-import { branchHints, controlKind, isAnonymousControl, isMarker } from './controlNodes'
+import { branchHints, controlKind, isAnonymousControl } from './controlNodes'
 
 const el = (extra: Partial<SemanticElement>): SemanticElement => ({
   id: 'A::x',
@@ -40,13 +40,7 @@ describe('controlKind', () => {
   })
 })
 
-describe('isMarker and isAnonymousControl', () => {
-  it('start and done are markers, control nodes are not', () => {
-    expect(isMarker(el({ typeRef: 'start' }))).toBe(true)
-    expect(isMarker(el({ name: 'done' }))).toBe(true)
-    expect(isMarker(el({ typeRef: 'fork' }))).toBe(false)
-  })
-
+describe('isAnonymousControl', () => {
   it('a generated name is anonymous', () => {
     for (const name of ['fork1', 'join12', 'merge1', 'decide2']) {
       expect(isAnonymousControl(el({ name }))).toBe(true)
