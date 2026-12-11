@@ -858,6 +858,119 @@ class SubsetSysmlParser:
                     skip_until_semicolon_or_brace()
             return trigger, guard, effect, True
 
+        def do_starts_transition() -> bool:
+            """`do action beep then B;` (a target transition) against `do action idle;`."""
+            j = i + 1
+            while j < n and tokens[j].value not in {";", "{", "}"}:
+                if tokens[j].value == "then":
+                    return True
+                j += 1
+            return False
+
+        def declare_state_action(keyword: str) -> str | None:
+            """`entry action a;`, `do b;`, `exit action c : T;` in a state: an ACTION child."""
+            action_kw = bool(peek() and peek().value == "action")
+            if action_kw:
+                take()
+            line = peek().line if peek() else 0
+            name = expect_ident()
+            if not name:
+                state.warnings.append(f"line {line}: '{keyword}' without an action")
+                skip_until_semicolon_or_brace()
+                return None
+            type_ref = None if action_kw else name  # `entry lightUp;` refers to an action
+            if action_kw and peek() and peek().value == ":":
+                take()
+                type_ref = expect_qualified_name()
+            element_id = state.qualify(name)
+            existing = state.elements.get(element_id)
+            if existing is None:
+                el = SemanticElement(
+                    id=element_id,
+                    kind=ArtifactKind.ACTION,
+                    name=name,
+                    parent_id=state.current_parent(),
+                    type_ref=type_ref,
+                    file_id=file_id,
+                    metadata_keywords=[keyword],
+                )
+                state.add_child(el.parent_id, element_id)
+                state.elements[element_id] = el
+            elif keyword not in existing.metadata_keywords:
+                existing.metadata_keywords.append(keyword)
+            if peek() and peek().value == "{":
+                state.warnings.append(f"line {line}: body of '{keyword} {name}' is ignored")
+                skip_until_semicolon_or_brace()
+            elif peek() and peek().value == ";":
+                take()
+            return element_id
+
+        def parse_state_member(tok: _Token) -> None:
+            """The statements only a state body has: initial state, state actions and the
+            target transition `[accept T] [if g] [do e] then S;` (also `first A then B;`)."""
+            scope = current_scope()
+            line = tok.line
+            if tok.value in {"entry", "do", "exit"} and not (
+                tok.value == "do" and do_starts_transition()
+            ):
+                take()
+                if tok.value == "entry" and peek() and peek().value == ";":
+                    take()
+                elif not declare_state_action(tok.value):
+                    return
+                if tok.value == "entry" and peek() and peek().value == "then":
+                    take()
+                    target = expect_ident()
+                    if not target:
+                        state.warnings.append(f"line {line}: 'entry' without a target state")
+                        skip_until_semicolon_or_brace()
+                        return
+                    if peek() and peek().value == ";":
+                        take()
+                    entry_id = state.qualify("entry")
+                    if entry_id not in state.elements:
+                        el = SemanticElement(
+                            id=entry_id,
+                            kind=ArtifactKind.STATE,
+                            name="entry",
+                            parent_id=state.current_parent(),
+                            type_ref="initial",
+                            file_id=file_id,
+                        )
+                        state.add_child(el.parent_id, entry_id)
+                        state.elements[entry_id] = el
+                    make_transition(f"entry_{target}", "entry", target)
+                    scope.last_state = None
+                return
+            source = scope.last_state
+            if tok.value == "first":
+                take()
+                source = expect_ident()
+                if not (peek() and peek().value == "then"):
+                    state.warnings.append(f"line {line}: 'first' expected 'then'")
+                    skip_until_semicolon_or_brace()
+                    return
+                trigger = guard_text = effect = None
+            else:
+                trigger, guard_text, effect, _ = read_transition_parts()
+                if not (peek() and peek().value == "then"):
+                    state.warnings.append(f"line {line}: transition expected 'then'")
+                    skip_until_semicolon_or_brace()
+                    return
+            take()
+            target = expect_ident()
+            if peek() and peek().value == ";":
+                take()
+            if not source or not target:
+                state.warnings.append(
+                    f"line {line}: transition without a "
+                    f"{'source' if not source else 'target'} state"
+                )
+                return
+            make_transition(
+                None, source, target, trigger=trigger, guard=guard_text, effect=effect
+            )
+
         def declare_control_node(kind: str, name: str | None, line: int) -> str:
             """`fork f;` / `then merge;`: a control node, anonymous ones numbered per owner."""
             if name is None:
@@ -2054,6 +2167,14 @@ class SubsetSysmlParser:
                 elif peek() and peek().value == ";":
                     take()
                 _ = is_def
+                continue
+
+            if (
+                tok.kind == "ident"
+                and in_state_scope()
+                and tok.value in {"entry", "do", "exit", "accept", "if", "then", "first"}
+            ):
+                parse_state_member(tok)
                 continue
 
             if tok.kind == "ident" and tok.value == "transition":
@@ -3603,6 +3724,7 @@ class SubsetSysmlParser:
             "GridView",
             "UseCaseView",
             "Interaction",
+            "initial",  # type_ref of the initial pseudo state
         } | MARKERS | CONTROL_NODE_TYPES | DECISION_SYNONYMS
         names = {el.name for el in state.elements.values()} | known_library
         for el in state.elements.values():
