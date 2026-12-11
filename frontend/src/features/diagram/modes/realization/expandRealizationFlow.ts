@@ -317,9 +317,12 @@ export function expandRealizationFlow(
   ]
 
   // Start, join and merge take the lane of what follows them (else of what leads in); done, fork
-  // and decisions that of what leads in (else of what follows).
+  // and decisions that of what leads in (else of what follows). They are placed in flow order,
+  // and a control node next to one that has its lane takes that lane, so a chain of them stays
+  // in one lane (looking past it to the step behind would send the flow back and forth).
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const fallback = real.actors[0] ? lane(real.actors[0], 'actor') : SYSTEM_LANE
+  const placed = new Set<string>()
   const neighbourLane = (id: string, side: 'source' | 'target', seen = new Set<string>()): string | null => {
     if (seen.has(id)) return null
     seen.add(id)
@@ -327,21 +330,24 @@ export function expandRealizationFlow(
     for (const e of edges.filter((e) => e[side] === id)) {
       const node = byId.get(e[other])
       if (!node) continue
-      if (!PSEUDO.has(node.kind)) return node.lane
+      if (!PSEUDO.has(node.kind) || placed.has(node.id)) return node.lane
       const found = neighbourLane(node.id, side, seen)
       if (found) return found
     }
     return null
   }
-  for (const n of nodes) {
+  const feedback = feedbackEdgeIds(edges, nodes.find((n) => n.kind === 'start')?.id)
+  const flowOrder = dependencyLayers(
+    nodes.map((n) => n.id),
+    edges.filter((e) => !feedback.has(e.id)),
+  ).flat()
+  for (const n of flowOrder.map((id) => byId.get(id)!)) {
+    if (!PSEUDO.has(n.kind)) continue
     if (n.kind === 'start') n.lane = neighbourLane(n.id, 'source') ?? fallback
-  }
-  for (const n of nodes) {
-    if (n.kind === 'done' || n.kind === 'decision' || n.kind === 'fork') {
+    else if (n.kind === 'done' || n.kind === 'decision' || n.kind === 'fork') {
       n.lane = neighbourLane(n.id, 'target') ?? neighbourLane(n.id, 'source') ?? fallback
-    } else if (n.kind === 'join' || n.kind === 'merge') {
-      n.lane = neighbourLane(n.id, 'source') ?? neighbourLane(n.id, 'target') ?? fallback
-    }
+    } else n.lane = neighbourLane(n.id, 'source') ?? neighbourLane(n.id, 'target') ?? fallback
+    placed.add(n.id)
   }
 
   // Lane order: actors, then the others by the first step that uses them, `unallocated`, `system`.
