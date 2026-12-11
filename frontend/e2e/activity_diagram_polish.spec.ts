@@ -136,3 +136,11 @@ test('connection handles show only while Option is held', async ({ page }) => {
   await expect(flow).not.toHaveClass(/show-handles/)
   expect(await visibleHandles(flow)).toBe(0)
 })
+
+test('a merge diamond has its eight handles at the tips', async ({ page }) => {
+  await openProject(page, exampleProjectFile('diagrams'))
+  await openView(page, 'ControlNodes::WashFlowView')
+  await fitView(page)
+  const again = page.locator(nodeSel('ControlNodes::Wash::again'))
+  expectHandlesAtTips(await decisionGeometry(again))
+})

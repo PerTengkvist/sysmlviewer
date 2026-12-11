@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { SemanticElement, ViewPayload } from '../../../../api'
 import { BAR_THICKNESS, DECISION_NODE_SIZE, MERGE_NODE_SIZE } from './actionNodeSize'
 import { buildActionFlowGraph } from './buildActionFlowGraph'
+import { flowHandleSide, flowShape } from './flowHandles'
+import { redrawFlowConnections } from './redrawFlowConnections'
+import type { ActionNodeData } from './ActionNode'
 
 const root = 'C::Wash'
 
@@ -76,6 +79,22 @@ function wash(extraSuccessions: Succ[] = [], performers = false): ViewPayload {
 const id = (n: string) => `${root}::${n}`
 
 describe('buildActionFlowGraph with control nodes', () => {
+  it('reopens a saved top-down flow top-down, though its branches lie far apart', () => {
+    const view = wash()
+    const laid = buildActionFlowGraph(view, 'light', 'TD')
+    view.hasViewLayout = true
+    for (const n of laid.nodes) {
+      view.visualization.nodes[n.id] = {
+        artifactId: n.id, x: n.position.x, y: n.position.y, width: Number(n.style!.width),
+        height: Number(n.style!.height), symbolRef: 'action', side: null, offset: null,
+      }
+    }
+    // The flow dir is read from the saved positions: TD for the bars lying across.
+    const reopened = buildActionFlowGraph(view, 'light', 'LR')
+    expect(reopened.nodes.every((n) => (n.data as ActionNodeData).flowDir === 'TD')).toBe(true)
+    expect(Number(reopened.nodes.find((n) => n.id === id('fork1'))!.style!.width)).toBe(460)
+  })
+
   it('draws a fork as a bar, not as a decision for its two outgoing successions', () => {
     const { nodes } = buildActionFlowGraph(wash(), 'light', 'TD')
     const fork = nodes.find((n) => n.id === id('fork1'))!
@@ -167,5 +186,40 @@ describe('buildActionFlowGraph with control nodes', () => {
     const out = edges.find((e) => e.source === id('again'))!
     expect(out.sourceHandle).toBe('out-bottom')
     expect(out.targetHandle).toBe('top')
+  })
+
+  it('Redraw: Connections picks handles every control node has, and the saved sides come back on a reopen', () => {
+    const view = wash()
+    const first = buildActionFlowGraph(view, 'light', 'TD')
+    const order = new Map(first.edges.map((e, i) => [e.id, i]))
+    const out = redrawFlowConnections(first.nodes, first.edges, { startId: id('start'), order })
+    const shapeOf = new Map(first.nodes.map((n) => [n.id, flowShape(n.data as ActionNodeData)]))
+    expect(shapeOf.get(id('fork1'))).toBe('bar')
+    expect(shapeOf.get(id('again'))).toBe('merge')
+    for (const e of out.edges) {
+      expect(flowHandleSide(shapeOf.get(e.source)!, 'source', e.sourceHandle!), `${e.id} source`).not.toBeNull()
+      expect(flowHandleSide(shapeOf.get(e.target)!, 'target', e.targetHandle!), `${e.id} target`).not.toBeNull()
+    }
+    // The else loop into the merge is still a loop in the corridor.
+    const loop = out.edges.find((e) => e.source === id('clean') && e.target === id('again'))!
+    expect(loop.data).toMatchObject({ feedback: true })
+    expect(loop.targetHandle).toBe('in-right')
+
+    // Saved with the view, the same sides are read when it is built again.
+    view.hasViewLayout = true
+    for (const n of first.nodes) {
+      view.visualization.nodes[n.id] = {
+        artifactId: n.id, x: n.position.x, y: n.position.y, width: Number(n.style!.width),
+        height: Number(n.style!.height), symbolRef: 'action', side: null, offset: null,
+      }
+    }
+    for (const [edgeId, patch] of Object.entries(out.edgePatch)) {
+      view.visualization.edges[edgeId] = { artifactId: edgeId, ...patch } as never
+    }
+    const again = buildActionFlowGraph(view, 'light', 'TD')
+    for (const e of out.edges) {
+      const reopened = again.edges.find((x) => x.id === e.id)!
+      expect([reopened.sourceHandle, reopened.targetHandle], e.id).toEqual([e.sourceHandle, e.targetHandle])
+    }
   })
 })

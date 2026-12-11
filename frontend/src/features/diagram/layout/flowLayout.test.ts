@@ -374,6 +374,19 @@ describe('savedFlowDir', () => {
     expect(savedFlowDir(pos, [], new Set())).toBeNull()
   })
 
+  it('does not count the edges of the nodes it is told to skip', () => {
+    // A fork over two far apart branches: its edges run sideways whatever the flow does.
+    const at: Record<string, { x: number; y: number }> = {
+      a: { x: 0, y: 0 }, bar: { x: 0, y: 60 }, l: { x: -400, y: 120 }, r: { x: 400, y: 120 },
+    }
+    const edges = [e('a', 'bar'), e('bar', 'l'), e('bar', 'r')]
+    expect(savedFlowDir((id) => at[id], edges, new Set())).toBe('LR')
+    expect(savedFlowDir((id) => at[id], edges, new Set(), (id) => id === 'bar')).toBeNull()
+    const more = [...edges, e('l', 'z')]
+    const withZ = { ...at, z: { x: -400, y: 220 } }
+    expect(savedFlowDir((id) => withZ[id], more, new Set(), (id) => id === 'bar')).toBe('TD')
+  })
+
   it('skips an edge with an end that has no position', () => {
     expect(savedFlowDir(centers({ a: [0, 0] }), [e('a', 'b')], new Set())).toBeNull()
   })

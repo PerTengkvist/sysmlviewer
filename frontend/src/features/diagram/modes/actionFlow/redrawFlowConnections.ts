@@ -71,7 +71,10 @@ export function redrawFlowConnections(
   }
   const feedback = feedbackEdgeIds(plain, opts.startId, opts.order)
   const dir: FlowDirection =
-    savedFlowDir(centre, plain, feedback) ??
+    savedFlowDir(centre, plain, feedback, (id) => {
+      const kind = (byId.get(id)?.data as ActionNodeData | undefined)?.controlKind
+      return kind === 'fork' || kind === 'join'
+    }) ??
     ((nodes.find((n) => (n.data as ActionNodeData).flowDir)?.data as ActionNodeData | undefined)?.flowDir ?? 'LR')
 
   // Sides of every line that has handles at both ends.

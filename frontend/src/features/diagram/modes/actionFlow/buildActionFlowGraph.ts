@@ -142,7 +142,10 @@ export function buildActionFlowGraph(
         const n = saved[id]
         return n ? { x: n.x + (n.width || 0) / 2, y: n.y + (n.height || 0) / 2 } : undefined
       }
-      flowDir = savedFlowDir(center, flowEdges, feedback) ?? flowDir
+      const bars = new Set(
+        actions.filter((a) => ['fork', 'join'].includes(controlKind(a) ?? '')).map((a) => a.id),
+      )
+      flowDir = savedFlowDir(center, flowEdges, feedback, (id) => bars.has(id)) ?? flowDir
     }
   }
 

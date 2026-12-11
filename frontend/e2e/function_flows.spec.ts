@@ -30,6 +30,8 @@ test('SecurityFlowView shows every step with its performer', async ({ page }) =>
   // Only the flow is drawn; the performing parts are not nodes. The immobilizer is
   // released in startFlow, not on unlock.
   await expect(page.locator('.react-flow__node')).toHaveCount(7)
+  // No control nodes in this flow: no bars and no merge.
+  await expect(page.locator('.action-bar, .action-merge')).toHaveCount(0)
   await expect(page.locator(nodeSel(`${FLOW}::releaseImmobilizer`))).toHaveCount(0)
 
   for (const [step, performer] of Object.entries(steps)) {
