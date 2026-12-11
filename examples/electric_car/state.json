@@ -42450,10 +42450,10 @@
       },
       "Dynamics::VehicleModes::entry": {
         "artifactId": "Dynamics::VehicleModes::entry",
-        "x": 640.0,
-        "y": 260.0,
-        "width": 140.0,
-        "height": 72.0,
+        "x": 580.0,
+        "y": 102.0,
+        "width": 28.0,
+        "height": 28.0,
         "symbolRef": "default-state",
         "side": null,
         "offset": null

@@ -192,3 +192,22 @@ def test_anonymous_transitions_are_numbered_per_state_def():
             f"{owner}::t1",
             f"{owner}::t2",
         ]
+
+
+def test_anonymous_from_to_transitions_are_numbered_per_state_def():
+    def machine(name: str) -> str:
+        return f"""
+          state def {name} {{
+            state Off;
+            state On;
+            transition from Off to On;
+            transition from On to Off;
+          }}
+        """
+
+    result = SubsetSysmlParser().parse("package P {" + machine("Door") + machine("Window") + "}", file_id="f1")
+    for owner in ("P::Door", "P::Window"):
+        assert _ids(result, ArtifactKind.TRANSITION, owner) == [
+            f"{owner}::t1",
+            f"{owner}::t2",
+        ]

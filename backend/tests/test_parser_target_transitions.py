@@ -80,3 +80,11 @@ def test_source_is_the_last_declared_state_of_its_own_body():
     t = _only(result)
     assert t.id == "P::S::A::t1"
     assert t.source_id == "P::S::A::X"
+
+
+def test_do_action_with_a_body_is_still_a_target_transition():
+    result = _parse("state A; do action a { x; } then B; state B;")
+    t = _only(result)
+    assert (t.source_id, t.target_id, t.effect) == ("P::S::A", "P::S::B", "a")
+    assert "P::S::a" not in result.elements
+    assert any("body" in w and "ignored" in w for w in result.warnings), result.warnings

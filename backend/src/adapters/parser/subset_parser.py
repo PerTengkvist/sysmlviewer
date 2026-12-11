@@ -43,6 +43,9 @@ _TOKEN_RE = re.compile(
 )
 
 
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
+
+
 @dataclass
 class _Token:
     kind: str
@@ -836,33 +839,45 @@ class SubsetSysmlParser:
             state.elements[element_id] = el
             return element_id
 
-        def read_transition_parts() -> tuple[str | None, str | None, str | None, bool]:
-            """`[accept T] [if g] [do e]` up to `then`: (trigger, guard, effect, ok)."""
+        def read_transition_parts() -> tuple[str | None, str | None, str | None]:
+            """`[accept T] [if g] [do e]` up to `then`: (trigger, guard, effect).
+
+            A clause out of order stays in the token stream, so the caller finds no `then`."""
             trigger = guard = effect = None
             if peek() and peek().value == "accept":
                 take()
                 trigger = read_expression({"if", "do", "then"}) or None
             if peek() and peek().value == "if":
                 take()
-                guard = read_expression({"do", "then"}) or None
+                guard = read_expression({"accept", "do", "then"}) or None
             if peek() and peek().value == "do":
                 take()
                 if peek() and peek().value == "action":
                     take()
-                effect = read_expression({"then"}) or None
+                effect = read_expression({"accept", "if", "then"}) or None
                 if peek() and peek().value == "{":
                     state.warnings.append(
                         f"line {peek().line}: body of the transition effect is ignored "
                         "in alpha subset"
                     )
                     skip_until_semicolon_or_brace()
-            return trigger, guard, effect, True
+            return trigger, guard, effect
 
         def do_starts_transition() -> bool:
             """`do action beep then B;` (a target transition) against `do action idle;`."""
             j = i + 1
-            while j < n and tokens[j].value not in {";", "{", "}"}:
-                if tokens[j].value == "then":
+            depth = 0
+            while j < n:
+                value = tokens[j].value
+                if value == "{":
+                    depth += 1
+                elif value == "}":
+                    if depth == 0:
+                        return False
+                    depth -= 1
+                elif depth == 0 and value == ";":
+                    return False
+                elif depth == 0 and value == "then":
                     return True
                 j += 1
             return False
@@ -916,6 +931,10 @@ class SubsetSysmlParser:
                 take()
                 if tok.value == "entry" and peek() and peek().value == ";":
                     take()
+                    if not (peek() and peek().value == "then"):
+                        state.warnings.append(
+                            f"line {line}: 'entry' without 'then' ignored in alpha subset"
+                        )
                 elif not declare_state_action(tok.value):
                     return
                 if tok.value == "entry" and peek() and peek().value == "then":
@@ -952,7 +971,7 @@ class SubsetSysmlParser:
                     return
                 trigger = guard_text = effect = None
             else:
-                trigger, guard_text, effect, _ = read_transition_parts()
+                trigger, guard_text, effect = read_transition_parts()
                 if not (peek() and peek().value == "then"):
                     state.warnings.append(f"line {line}: transition expected 'then'")
                     skip_until_semicolon_or_brace()
@@ -1026,7 +1045,7 @@ class SubsetSysmlParser:
                     or (
                         cur in {"(", "["}
                         and prev not in {"and", "or", "not", "xor", "implies"}
-                        and not prev.lstrip("-").replace(".", "", 1).isdigit()  # `after 5 [s]`
+                        and not _NUMBER.fullmatch(prev)  # `after 5 [s]`
                         and (prev[-1:].isalnum() or prev[-1:] in {"_", ")"})
                     )
                 )
@@ -2188,10 +2207,12 @@ class SubsetSysmlParser:
                     "first",
                 }:
                     trans_name = expect_ident()
-                if peek() and peek().value == "first":
+                had_first = bool(peek() and peek().value == "first")
+                if had_first:
                     take()
+                if had_first and not (peek() and peek().value == "from"):
                     source_name = expect_ident()
-                    trigger, guard_text, effect, _ = read_transition_parts()
+                    trigger, guard_text, effect = read_transition_parts()
                     if not (peek() and peek().value == "then"):
                         state.warnings.append(f"line {line}: transition expected 'then'")
                         skip_until_semicolon_or_brace()

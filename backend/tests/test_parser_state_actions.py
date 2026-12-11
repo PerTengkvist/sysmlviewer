@@ -88,3 +88,16 @@ def test_the_vehicle_states_shape():
         "P::S::off", "P::S::starting", "VehicleStartSignal"
     )
     assert len(result.elements["P::S::on"].children) == 3
+
+
+def test_exit_and_do_outside_a_state_warn():
+    for word in ("exit", "do"):
+        for wrap in ("action def A {{ {} }}", "part def A {{ {} }}"):
+            result = _parse(f"{word} x; part p;", wrap=wrap)
+            assert result.warnings == [f"line 1: '{word}' ignored in alpha subset"], (word, wrap)
+
+
+def test_bare_entry_without_then_warns():
+    result = _parse("entry; state Off;")
+    assert result.warnings == ["line 1: 'entry' without 'then' ignored in alpha subset"]
+    assert not [e for e in result.elements.values() if e.type_ref == "initial"]
