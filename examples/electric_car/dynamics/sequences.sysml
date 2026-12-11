@@ -24,14 +24,14 @@ package Dynamics {
     state Driving;
     state Parked;
     state Charging;
-    transition unlock from Locked to Unlocked;
-    transition lock from Unlocked to Locked;
-    transition startVehicle from Unlocked to Ready;
-    transition changeGear from Ready to Driving;
-    transition park from Driving to Parked;
-    transition stopVehicle from Parked to Unlocked;
-    transition charge from Unlocked to Charging;
-    transition endCharge from Charging to Unlocked;
+    transition unlock first Locked then Unlocked;
+    transition lock first Unlocked then Locked;
+    transition startVehicle first Unlocked then Ready;
+    transition changeGear first Ready then Driving;
+    transition park first Driving then Parked;
+    transition stopVehicle first Parked then Unlocked;
+    transition charge first Unlocked then Charging;
+    transition endCharge first Charging then Unlocked;
   }
 
   // ---------------------------------------------------------------- Managing

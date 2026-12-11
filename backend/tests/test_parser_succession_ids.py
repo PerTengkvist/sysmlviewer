@@ -181,8 +181,8 @@ def test_anonymous_transitions_are_numbered_per_state_def():
           state def {name} {{
             state Off;
             state On;
-            transition from Off to On;
-            transition from On to Off;
+            transition first Off then On;
+            transition first On then Off;
           }}
         """
 
