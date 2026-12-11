@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react'
 import { describe, expect, it } from 'vitest'
-import { feedbackEdgeIds, layoutFlow, layoutFlowTopDown, LOOP_GAP, LOOP_STEP, routeFlowLoops, savedFlowDir } from './flowLayout'
+import { feedbackEdgeIds, layoutFlow, layoutFlowTopDown, LOOP_GAP, LOOP_STEP, routeFlowLoops, savedFlowDir, stretchBars } from './flowLayout'
 
 const e = (source: string, target: string, id = `${source}>${target}`): Edge => ({ id, source, target })
 
@@ -374,7 +374,151 @@ describe('savedFlowDir', () => {
     expect(savedFlowDir(pos, [], new Set())).toBeNull()
   })
 
+  it('does not count the edges of a bar, which run sideways whatever the flow does', () => {
+    const at: Record<string, { x: number; y: number }> = {
+      a: { x: 0, y: 0 }, bar: { x: 0, y: 60 }, l: { x: -400, y: 120 }, r: { x: 400, y: 120 },
+    }
+    const edges = [e('a', 'bar'), e('bar', 'l'), e('bar', 'r')]
+    expect(savedFlowDir((id) => at[id], edges, new Set())).toBe('LR')
+    const wide = (id: string) => (id === 'bar' ? ('TD' as const) : undefined)
+    const more = [...edges, e('l', 'z')]
+    const withZ = { ...at, z: { x: -400, y: 220 } }
+    expect(savedFlowDir((id) => withZ[id], more, new Set(), wide)).toBe('TD')
+  })
+
+  it('takes the direction of the bars when every edge touches one', () => {
+    // start > fork > a, b > join > done: all edges are at a bar.
+    const at: Record<string, { x: number; y: number }> = {
+      s: { x: 0, y: 0 }, f: { x: 0, y: 60 }, a: { x: -200, y: 120 }, b: { x: 200, y: 120 },
+      j: { x: 0, y: 180 }, d: { x: 0, y: 240 },
+    }
+    const edges = [e('s', 'f'), e('f', 'a'), e('f', 'b'), e('a', 'j'), e('b', 'j'), e('j', 'd')]
+    const bars = (dir: 'TD' | 'LR' | null) => (id: string) => (id === 'f' || id === 'j' ? dir : undefined)
+    expect(savedFlowDir((id) => at[id], edges, new Set(), bars('TD'))).toBe('TD')
+    const flipped = Object.fromEntries(Object.entries(at).map(([k, v]) => [k, { x: v.y, y: v.x }]))
+    expect(savedFlowDir((id) => flipped[id], edges, new Set(), bars('LR'))).toBe('LR')
+    // A bar that says nothing (a square box) leaves it open.
+    expect(savedFlowDir((id) => at[id], edges, new Set(), bars(null))).toBeNull()
+  })
+
   it('skips an edge with an end that has no position', () => {
     expect(savedFlowDir(centers({ a: [0, 0] }), [e('a', 'b')], new Set())).toBeNull()
+  })
+})
+
+
+describe('fork and join', () => {
+  /** A bar across the flow: wide in TD, tall in LR. */
+  const bar = (id: string, controlKind: 'fork' | 'join', dir: 'TD' | 'LR'): Node => ({
+    id,
+    position: { x: 0, y: 0 },
+    style: dir === 'TD' ? { width: 80, height: 8 } : { width: 8, height: 80 },
+    data: { controlKind },
+  })
+  const diamond = (id: string): Node => ({
+    id,
+    position: { x: 0, y: 0 },
+    style: { width: 48, height: 48 },
+    data: { controlKind: 'merge' },
+  })
+  const nodesOf = (dir: 'TD' | 'LR', branches: string[]): Node[] => [
+    node('start', 'start'),
+    bar('fork', 'fork', dir),
+    ...branches.map((b) => node(b)),
+    bar('join', 'join', dir),
+    node('done', 'done'),
+  ]
+  const edgesOf = (branches: string[]): Edge[] => [
+    e('start', 'fork'),
+    ...branches.map((b) => e('fork', b)),
+    ...branches.map((b) => e(b, 'join')),
+    e('join', 'done'),
+  ]
+  const mid = (n: Node, p: Pos[string], axis: 'x' | 'y') =>
+    axis === 'x' ? centre(n, p).x : centre(n, p).y
+
+  for (const dir of ['TD', 'LR'] as const) {
+    const cross = dir === 'TD' ? 'x' : 'y'
+    const along = dir === 'TD' ? 'y' : 'x'
+
+    it(`${dir}: the branches of a fork lie side by side, symmetric about the fork`, () => {
+      for (const branches of [['a', 'b'], ['a', 'b', 'c']]) {
+        const nodes = nodesOf(dir, branches)
+        const pos = layoutFlow(nodes, edgesOf(branches), 'start', { ...OPTS, dir })
+        const by = (id: string) => nodes.find((n) => n.id === id)!
+        const forkMid = mid(by('fork'), pos.fork, cross)
+        const mids = branches.map((b) => mid(by(b), pos[b], cross))
+        // One layer: the same place along the flow.
+        for (const b of branches) expect(pos[b][along]).toBe(pos[branches[0]][along])
+        expect(new Set(mids).size).toBe(branches.length)
+        expect(Math.min(...mids) + Math.max(...mids)).toBeCloseTo(2 * forkMid)
+        expect(overlaps(nodes, pos)).toEqual([])
+      }
+    })
+
+    it(`${dir}: a join is centred on its branches and comes after them`, () => {
+      const branches = ['a', 'b', 'c']
+      const nodes = nodesOf(dir, branches)
+      const pos = layoutFlow(nodes, edgesOf(branches), 'start', { ...OPTS, dir })
+      const by = (id: string) => nodes.find((n) => n.id === id)!
+      const mids = branches.map((b) => mid(by(b), pos[b], cross))
+      expect(mid(by('join'), pos.join, cross)).toBeCloseTo((Math.min(...mids) + Math.max(...mids)) / 2)
+      expect(pos.join[along]).toBeGreaterThan(pos.a[along])
+    })
+
+    it(`${dir}: a bar is stretched to cover the midpoints of its branches, plus 40`, () => {
+      const branches = ['a', 'b', 'c']
+      const nodes = nodesOf(dir, branches)
+      const edges = edgesOf(branches)
+      const pos = layoutFlow(nodes, edges, 'start', { ...OPTS, dir })
+      const by = (id: string) => nodes.find((n) => n.id === id)!
+      const stretched = stretchBars(nodes, edges, pos, dir)
+      const mids = branches.map((b) => mid(by(b), pos[b], cross))
+      const need = Math.max(...mids) - Math.min(...mids) + 40
+      expect(Object.keys(stretched).sort()).toEqual(['fork', 'join'])
+      for (const id of ['fork', 'join']) {
+        const s = stretched[id]
+        const [length, thickness] = dir === 'TD' ? [s.width, s.height] : [s.height, s.width]
+        expect(length).toBeCloseTo(need)
+        expect(thickness).toBe(8)
+        // Centred on the branches, and in the same place along the flow.
+        expect((dir === 'TD' ? s.x : s.y) + length / 2).toBeCloseTo((Math.min(...mids) + Math.max(...mids)) / 2)
+        expect(dir === 'TD' ? s.y : s.x).toBe(pos[id][along])
+      }
+    })
+  }
+
+  it('a bar that is long enough is not shortened, and other nodes are not touched', () => {
+    const nodes = [node('start', 'start'), { ...bar('fork', 'fork', 'TD'), style: { width: 600, height: 8 } }, node('a'), node('b')]
+    const edges = [e('start', 'fork'), e('fork', 'a'), e('fork', 'b')]
+    const pos = layoutFlow(nodes, edges, 'start', { ...OPTS, dir: 'TD' })
+    const stretched = stretchBars(nodes, edges, pos, 'TD')
+    expect(Object.keys(stretched)).toEqual(['fork'])
+    expect(stretched.fork.width).toBe(600)
+    // The length of a bar sets no lane width: the branches are a step and a gap apart.
+    expect(Math.abs(centre(nodes[2], pos.a).x - centre(nodes[3], pos.b).x)).toBe(2 * (150 + 60))
+  })
+
+  it('a merge is placed like any node with several ways in', () => {
+    const nodes = [node('start', 'start'), diamond('m'), node('a'), node('b'), node('done', 'done')]
+    const edges = [e('start', 'a'), e('start', 'b'), e('a', 'm'), e('b', 'm'), e('m', 'done')]
+    const pos = layoutFlow(nodes, edges, 'start', { ...OPTS, dir: 'TD' })
+    expect(centre(nodes[1], pos.m).x).toBeCloseTo((centre(nodes[2], pos.a).x + centre(nodes[3], pos.b).x) / 2)
+    expect(pos.m.y).toBeGreaterThan(pos.a.y)
+  })
+
+  it('a decide with three guarded branches puts the middle one in the middle lane', () => {
+    const nodes = [node('start', 'start'), node('g', 'decision'), node('a'), node('b'), node('c'), node('done', 'done')]
+    const edges = [
+      e('start', 'g'), yes('g', 'a'), e('g', 'b'), no('g', 'c'),
+      e('a', 'done'), e('b', 'done'), e('c', 'done'),
+    ]
+    const pos = layoutFlow(nodes, edges, 'start', { ...OPTS, dir: 'TD' })
+    const x = (id: string) => centre(nodes.find((n) => n.id === id)!, pos[id]).x
+    expect(x('a')).toBeLessThan(x('b'))
+    expect(x('b')).toBeLessThan(x('c'))
+    expect(x('b')).toBeCloseTo(x('g'))
+    expect(x('a') + x('c')).toBeCloseTo(2 * x('g'))
+    expect(overlaps(nodes, pos)).toEqual([])
   })
 })

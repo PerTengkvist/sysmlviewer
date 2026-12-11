@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildActionFlowGraph } from './buildActionFlowGraph'
-import type { ViewPayload } from '../../../../api'
+import { buildActionFlowGraph, edgeLabel } from './buildActionFlowGraph'
+import type { SemanticElement, ViewPayload } from '../../../../api'
 import { PSEUDO_NODE_SIZE } from './actionNodeSize'
 
 function fixture(): ViewPayload {
@@ -155,5 +155,31 @@ describe('buildActionFlowGraph', () => {
       const n = nodes.find((x) => x.id.endsWith(suffix))!
       expect(n.style).toMatchObject({ width: PSEUDO_NODE_SIZE, height: PSEUDO_NODE_SIZE })
     }
+  })
+})
+
+describe('edgeLabel', () => {
+  const succ = (name: string, extra: Partial<SemanticElement> = {}): SemanticElement => ({
+    id: `P::${name}`,
+    kind: 'succession',
+    name,
+    parentId: 'P',
+    typeRef: null,
+    sourceId: 'a',
+    targetId: 'b',
+    children: [],
+    fileId: 'f',
+    ...extra,
+  })
+
+  it('writes a guard in brackets and else as [else]', () => {
+    expect(edgeLabel(succ('succ1', { guard: 'ok' }))).toBe('[ok]')
+    expect(edgeLabel(succ('succ2', { isElse: true }))).toBe('[else]')
+  })
+
+  it('keeps YES and NO of the short form, and no label for a generated name', () => {
+    expect(edgeLabel(succ('if_g_yes'))).toBe('YES')
+    expect(edgeLabel(succ('if_g_else'))).toBe('NO')
+    expect(edgeLabel(succ('succ3'))).toBe('')
   })
 })

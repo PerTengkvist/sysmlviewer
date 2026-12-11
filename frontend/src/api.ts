@@ -81,6 +81,10 @@ export interface SemanticElement {
    */
   sourceEventId?: string | null
   targetEventId?: string | null
+  /** Succession: the guard of a branch out of a decide (`if g then x;`), as written. */
+  guard?: string | null
+  /** Succession: the `else x;` branch out of a decide. Absent when false. */
+  isElse?: boolean
   children: string[]
   fileId: string | null
 }

@@ -163,3 +163,73 @@ describe('redrawActionFlow', () => {
     expect(out.edges.find((e) => e.id === id('succ2'))).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'top' })
   })
 })
+
+describe('redrawActionFlow with a fork and a join', () => {
+  const R = 'P::Par'
+  const nid = (n: string) => `${R}::${n}`
+  const types: Record<string, string | null> = {
+    start: 'start', fork1: 'fork', a: null, b: null, c: null, joined: 'join', done: 'done',
+  }
+  const links: [string, string][] = [
+    ['start', 'fork1'], ['fork1', 'a'], ['fork1', 'b'], ['fork1', 'c'],
+    ['a', 'joined'], ['b', 'joined'], ['c', 'joined'], ['joined', 'done'],
+  ]
+  function parView(): ViewPayload {
+    const semantic: ViewPayload['semantic'] = {}
+    const kids: string[] = []
+    for (const [n, t] of Object.entries(types)) {
+      kids.push(nid(n))
+      semantic[nid(n)] = {
+        id: nid(n), kind: 'action', name: n, parentId: R, typeRef: t, sourceId: null, targetId: null,
+        children: [], fileId: 'f',
+      } as ViewPayload['semantic'][string]
+    }
+    links.forEach(([a, b], i) => {
+      kids.push(nid(`succ${i}`))
+      semantic[nid(`succ${i}`)] = {
+        id: nid(`succ${i}`), kind: 'succession', name: `succ${i}`, parentId: R, typeRef: null,
+        sourceId: nid(a), targetId: nid(b), children: [], fileId: 'f',
+      } as ViewPayload['semantic'][string]
+    })
+    semantic[R] = {
+      id: R, kind: 'action', name: 'Par', parentId: 'P', typeRef: null, sourceId: null, targetId: null,
+      children: kids, fileId: 'f',
+    } as ViewPayload['semantic'][string]
+    return {
+      view: { id: 'P::V', name: 'V', rootArtifactId: R, parentViewId: null, typeRef: 'ActionFlowView' },
+      diagramMode: 'actionFlow', semantic, visualization: { nodes: {}, edges: {} }, subdiagrams: [], menus: {},
+    } as ViewPayload
+  }
+  const size = (nodes: Node[], n: string) => {
+    const node = nodes.find((x) => x.id === nid(n))!
+    return { w: Number(node.style!.width), h: Number(node.style!.height), x: node.position.x, y: node.position.y }
+  }
+
+  it('TD: the bars lie across the flow and cover the three branches, which share a row', () => {
+    const { nodes, edges } = buildActionFlowGraph(parView(), 'light', 'LR')
+    const out = redrawActionFlow(nodes, edges, 'TD')
+    const fork = size(out.nodes, 'fork1')
+    expect(fork.h).toBe(8)
+    const mids = ['a', 'b', 'c'].map((n) => size(out.nodes, n).x + size(out.nodes, n).w / 2)
+    expect(fork.w).toBeGreaterThanOrEqual(Math.max(...mids) - Math.min(...mids) + 40)
+    expect(new Set(['a', 'b', 'c'].map((n) => size(out.nodes, n).y)).size).toBe(1)
+    expect(out.nodePatch[nid('fork1')]).toMatchObject({ width: fork.w, height: 8 })
+    const join = size(out.nodes, 'joined')
+    expect(join.h).toBe(8)
+    expect(join.x + join.w / 2).toBeCloseTo(fork.x + fork.w / 2)
+  })
+
+  it('LR after TD: the bars stand up and the length does not widen the lanes', () => {
+    const first = buildActionFlowGraph(parView(), 'light', 'LR')
+    const td = redrawActionFlow(first.nodes, first.edges, 'TD')
+    // The canvas holds the stretched, measured sizes of TD.
+    const measured = td.nodes.map((n) => ({ ...n, width: Number(n.style!.width), height: Number(n.style!.height) }))
+    const lr = redrawActionFlow(measured, td.edges, 'LR')
+    const fork = size(lr.nodes, 'fork1')
+    expect(fork.w).toBe(8)
+    expect(fork.h).toBeGreaterThan(80)
+    expect(lr.nodePatch[nid('fork1')]).toMatchObject({ width: 8, height: fork.h })
+    const again = redrawActionFlow(first.nodes, first.edges, 'LR')
+    expect(size(lr.nodes, 'a').y - size(lr.nodes, 'b').y).toBe(size(again.nodes, 'a').y - size(again.nodes, 'b').y)
+  })
+})

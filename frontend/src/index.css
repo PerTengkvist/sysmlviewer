@@ -1479,6 +1479,26 @@ input {
   stroke-width: 3px;
 }
 
+/* A fork or join: a thick bar across the flow, sized by the node (see actionNodeSize). */
+.action-bar {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  position: relative;
+  background: var(--ink);
+  border-radius: 2px;
+}
+
+.action-bar.selected {
+  outline: 2px solid var(--accent, #3d6b8c);
+  outline-offset: 2px;
+}
+
+/* A merge is a decision diamond without a label. */
+.action-merge .action-decision-diamond polygon {
+  fill: var(--panel);
+}
+
 /* Connection handles of the flow shapes (action, decision, done, state):
    hidden, shown only while Option is held (`.show-handles` on the diagram
    root). The handle itself is a dot, so a line ends on the shape's outline;

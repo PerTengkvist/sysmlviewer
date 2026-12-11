@@ -42,7 +42,9 @@ test('a derived link is a filled dot, a bare explicit link a ring', async ({ pag
   for (const node of ['auth', 'immo', 'locks']) {
     await expect(cell(page, LOCK, `${SEC}::${node}`)).toHaveText('○')
   }
-  await expect(grid(page).locator('th.realization-group')).toHaveText('Security')
+  // The matrix lists every function node of the project, so other functions of the
+  // example (such as the control nodes' Washer) have groups of their own.
+  await expect(grid(page).locator('th.realization-group', { hasText: 'Security' })).toHaveCount(1)
 })
 
 test('coverage flags the use case with an unrealized system step', async ({ page }) => {
@@ -135,6 +137,16 @@ test('the export button downloads the same cells as CSV', async ({ page }) => {
   for await (const chunk of stream) text += chunk
   expect(text.charCodeAt(0)).toBe(0xfeff) // byte order mark, for Excel
   const lines = text.slice(1).split('\n')
-  expect(lines[0]).toBe('Use case,Coverage,Security: auth,Security: immo,Security: locks')
-  expect(lines[1]).toBe('UCA Start,2/3 ✗,●,●,')
+  // Other functions of the example add columns of their own; check the Security ones.
+  const header = lines[0].split(',')
+  const start = lines[1].split(',')
+  expect(header.slice(0, 2)).toEqual(['Use case', 'Coverage'])
+  expect(start.slice(0, 2)).toEqual(['UCA Start', '2/3 ✗'])
+  expect(header.filter((h) => h.startsWith('Security: '))).toEqual([
+    'Security: auth',
+    'Security: immo',
+    'Security: locks',
+  ])
+  const at = (name: string) => start[header.indexOf(`Security: ${name}`)]
+  expect([at('auth'), at('immo'), at('locks')]).toEqual(['●', '●', ''])
 })

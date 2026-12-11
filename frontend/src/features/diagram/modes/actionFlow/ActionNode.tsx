@@ -4,6 +4,7 @@ import type { ElementStyle } from '../../../../api'
 import type { ViewMode } from '../../../../settings'
 import { kindBackground, nodeInlineStyle } from '../../elementStyle'
 import type { RedrawDirection } from '../../layout/dependencyLayout'
+import type { ControlKind } from './controlNodes'
 
 export type ActionNodeData = {
   label: string
@@ -11,6 +12,8 @@ export type ActionNodeData = {
   isStart?: boolean
   isDone?: boolean
   isDecision?: boolean
+  /** fork and join are drawn as bars, merge as a small diamond, decide as `isDecision`. */
+  controlKind?: ControlKind
   flowDir?: RedrawDirection
   formatStyle?: ElementStyle | null
   viewMode: ViewMode
@@ -102,12 +105,35 @@ function ActionNodeInner({ data, selected }: NodeProps) {
     )
   }
 
-  if (d.isDecision) {
-    // TD: in at top; out at bottom / left / right
-    // LR: in at left; out at top / bottom / right
+  if (d.controlKind === 'fork' || d.controlKind === 'join') {
+    // A bar across the flow; the handles of an action, so edges are oriented as for one.
     return (
       <div
-        className={`action-decision${selected ? ' selected' : ''}`}
+        className={`action-bar${selected ? ' selected' : ''}`}
+        title={d.label || undefined}
+        data-flow={flowDir}
+      >
+        <Handle type="source" position={Position.Right} id="out" className="flow-handle" />
+        <Handle type="target" position={Position.Left} id="in" className="flow-handle" />
+        <Handle type="source" position={Position.Bottom} id="bottom" className="flow-handle" />
+        <Handle type="target" position={Position.Top} id="top" className="flow-handle" />
+        <Handle type="target" position={Position.Right} id="in-right" className="flow-handle" />
+        <Handle type="target" position={Position.Bottom} id="in-bottom" className="flow-handle" />
+        <Handle type="source" position={Position.Top} id="out-top" className="flow-handle" />
+        <Handle type="source" position={Position.Left} id="out-left" className="flow-handle" />
+      </div>
+    )
+  }
+
+  const merge = d.controlKind === 'merge'
+  if (d.isDecision || merge) {
+    // TD: in at top; out at bottom / left / right
+    // LR: in at left; out at top / bottom / right
+    // A merge is the same diamond without a label (its name is the title).
+    return (
+      <div
+        className={`action-decision${merge ? ' action-merge' : ''}${selected ? ' selected' : ''}`}
+        title={merge ? d.label || undefined : undefined}
         data-flow={flowDir}
       >
         {/* Drawn across the whole node box, so its tips are the middle of
@@ -120,7 +146,7 @@ function ActionNodeInner({ data, selected }: NodeProps) {
         >
           <polygon points="50,0 100,50 50,100 0,50" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="action-decision-label">{d.label}</span>
+        {merge || !d.label ? null : <span className="action-decision-label">{d.label}</span>}
         <Handle
           type="target"
           position={Position.Top}

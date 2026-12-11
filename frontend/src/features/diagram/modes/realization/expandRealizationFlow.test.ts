@@ -521,3 +521,221 @@ describe('what the use case has only through the use cases it includes', () => {
     ])
   })
 })
+
+describe('control nodes', () => {
+  const fork = step('fork1')
+  const join = step('rinsed')
+  const merge = step('again')
+  const ok = step('ok')
+  const nodes = [
+    el(fork, 'action', { typeRef: 'fork' }),
+    el(join, 'action', { typeRef: 'join' }),
+    el(merge, 'action', { typeRef: 'merge' }),
+    el(ok, 'action', { typeRef: 'decide' }),
+  ]
+  const kind = (f: ReturnType<typeof expandRealizationFlow>, id: string) => f.nodes.find((n) => n.id === id)?.kind
+
+  // pressStart (Driver) -> fork -> checkKey, askForBrake -> join -> showReady -> done
+  const forked = () =>
+    fixture({
+      extra: nodes,
+      successions: [
+        succ(UC, 1, step('start'), step('pressStart')),
+        succ(UC, 2, step('pressStart'), fork),
+        succ(UC, 3, fork, step('checkKey')),
+        succ(UC, 4, fork, step('askForBrake')),
+        succ(UC, 5, step('checkKey'), join),
+        succ(UC, 6, step('askForBrake'), join),
+        succ(UC, 7, join, step('showReady')),
+        succ(UC, 8, step('showReady'), step('done')),
+      ],
+    })
+
+  it('keeps fork, join and merge as nodes of their own, with the successions through them', () => {
+    const f = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        successions: [
+          succ(UC, 1, step('start'), merge),
+          succ(UC, 2, merge, step('pressStart')),
+          succ(UC, 3, step('pressStart'), fork),
+          succ(UC, 4, fork, step('checkKey')),
+          succ(UC, 5, step('checkKey'), join),
+          succ(UC, 6, join, step('done')),
+        ],
+      }),
+      'blackbox',
+    )
+    expect([kind(f, merge), kind(f, fork), kind(f, join)]).toEqual(['merge', 'fork', 'join'])
+    expect(f.nodes.find((n) => n.id === fork)).toMatchObject({ label: '', artifactId: fork })
+    expect(pairs(f)).toContain([step('pressStart'), fork].join('>'))
+    expect(pairs(f)).toContain([join, step('done')].join('>'))
+    // No lane of their own.
+    expect(f.lanes.map((l) => l.id)).toEqual([DRIVER, 'system'])
+  })
+
+  it('fork and decide take the lane of what leads in; join and merge that of what follows', () => {
+    const f = expandRealizationFlow(forked(), 'whitebox')
+    expect(lane(f, fork)).toBe(DRIVER)
+    // showReady is realized by releaseImmobilizer, in the immo lane.
+    expect(lane(f, join)).toBe(IMMO)
+    const m = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        successions: [
+          succ(UC, 1, step('start'), step('pressStart')),
+          succ(UC, 2, step('pressStart'), merge),
+          succ(UC, 3, merge, step('checkKey')),
+          succ(UC, 4, step('checkKey'), ok),
+          succ(UC, 5, ok, step('showReady'), 'if_ok_yes'),
+          succ(UC, 6, ok, merge, 'if_ok_else'),
+          succ(UC, 7, step('showReady'), step('done')),
+        ],
+      }),
+      'whitebox',
+    )
+    expect(lane(m, merge)).toBe(AUTH)
+    expect(lane(m, ok)).toBe(AUTH)
+  })
+
+  it('a control node right after an actor step with realizers takes the lane of the last realizer', () => {
+    const f = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        realization: {
+          stepRealizers: {
+            [step('pressStart')]: [fstep('logStart')],
+            [step('checkKey')]: [fstep('checkKeyInCabin')],
+          },
+          realizerNodes: { [fstep('logStart')]: [IMMO], [fstep('checkKeyInCabin')]: [AUTH] },
+        },
+        successions: [
+          succ(UC, 1, step('start'), step('pressStart')),
+          succ(UC, 2, step('pressStart'), fork),
+          succ(UC, 3, fork, step('checkKey')),
+          succ(UC, 4, step('checkKey'), join),
+          succ(UC, 5, join, step('done')),
+        ],
+      }),
+      'whitebox',
+    )
+    expect(lane(f, fork)).toBe(IMMO)
+  })
+
+  it('writes a guard on the branch and hints yes for the guarded and no for the else branch', () => {
+    const f = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        successions: [
+          succ(UC, 1, step('start'), step('pressStart')),
+          succ(UC, 2, step('pressStart'), ok),
+          { ...succ(UC, 3, ok, step('checkKey')), guard: 'valid' },
+          { ...succ(UC, 4, ok, step('showReady')), isElse: true },
+          succ(UC, 5, step('checkKey'), step('done')),
+          succ(UC, 6, step('showReady'), step('done')),
+        ],
+      }),
+      'blackbox',
+    )
+    const edge = (to: string) => f.edges.find((e) => e.source === ok && e.target === step(to))!
+    expect(edge('checkKey')).toMatchObject({ label: '[valid]', hint: 'yes' })
+    expect(edge('showReady')).toMatchObject({ label: '[else]', hint: 'no' })
+  })
+
+  it('draws the realizers of one step on parallel branches of a function flow one after the other', () => {
+    const [fk, p, q] = ['fk', 'p', 'q'].map(fstep)
+    const f = expandRealizationFlow(
+      fixture({
+        extra: [
+          el(fk, 'action', { typeRef: 'fork' }),
+          el(p, 'action'),
+          el(q, 'action'),
+          succ(FLOW, 10, fstep('start'), fk),
+          succ(FLOW, 11, fk, p),
+          succ(FLOW, 12, fk, q),
+        ],
+        realization: {
+          stepRealizers: { [step('checkKey')]: [q, p] },
+          realizerNodes: { [p]: [AUTH], [q]: [IMMO] },
+          realizerFunctions: { [p]: SEC, [q]: SEC },
+        },
+      }),
+      'whitebox',
+    )
+    // The two branches have one rank, so they keep the link order; the fork is not drawn.
+    expect(pairs(f)).toContain([q, p].join('>'))
+    expect(f.nodes.map((n) => n.id)).not.toContain(fk)
+  })
+
+  it('chained control nodes keep one lane: a merge and the fork behind it do not zig-zag', () => {
+    const f = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        successions: [
+          succ(UC, 1, step('start'), step('pressStart')),
+          succ(UC, 2, step('pressStart'), merge),
+          succ(UC, 3, merge, fork),
+          succ(UC, 4, fork, step('checkKey')),
+          succ(UC, 5, fork, step('showReady')),
+          succ(UC, 6, step('checkKey'), join),
+          succ(UC, 7, step('showReady'), join),
+          succ(UC, 8, join, step('done')),
+        ],
+      }),
+      'whitebox',
+    )
+    // The merge takes the lane of what follows (the fork has none yet, so the step behind it),
+    // and the fork then takes the lane its merge got, instead of going back to the actor.
+    expect(lane(f, merge)).toBe(AUTH)
+    expect(lane(f, fork)).toBe(lane(f, merge))
+  })
+
+  it('takes the opposite side when nothing real follows, and the fallback when nothing is near', () => {
+    const f = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        successions: [
+          succ(UC, 1, step('start'), step('pressStart')),
+          succ(UC, 2, step('pressStart'), merge),
+          succ(UC, 3, merge, step('done')),
+        ],
+      }),
+      'whitebox',
+    )
+    expect(lane(f, merge)).toBe(DRIVER)
+    const alone = expandRealizationFlow(
+      fixture({
+        extra: [el(join, 'action', { typeRef: 'join' })],
+        realization: { actors: [], actorSteps: {} },
+        successions: [succ(UC, 1, step('start'), step('checkKey')), succ(UC, 2, step('checkKey'), step('done'))],
+      }),
+      'whitebox',
+    )
+    expect(lane(alone, join)).toBe('system')
+  })
+
+  it('does not walk round a loop to find the lane of a join', () => {
+    const f = expandRealizationFlow(
+      fixture({
+        extra: nodes,
+        successions: [
+          succ(UC, 1, step('start'), step('pressStart')),
+          succ(UC, 2, step('pressStart'), merge),
+          succ(UC, 3, merge, fork),
+          succ(UC, 4, fork, step('checkKey')),
+          succ(UC, 5, fork, step('showReady')),
+          succ(UC, 6, step('checkKey'), join),
+          succ(UC, 7, step('showReady'), join),
+          succ(UC, 8, join, ok),
+          succ(UC, 9, ok, step('done'), 'if_ok_yes'),
+          succ(UC, 10, ok, merge, 'if_ok_else'),
+        ],
+      }),
+      'whitebox',
+    )
+    // Nothing real follows the join except through the loop back to the merge: it takes the
+    // lane of the steps that lead into it, not the lane of the merge.
+    expect([AUTH, IMMO]).toContain(lane(f, join))
+    expect(lane(f, ok)).toBe(lane(f, join))
+  })
+})

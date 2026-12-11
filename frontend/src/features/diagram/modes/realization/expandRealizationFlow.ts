@@ -8,6 +8,7 @@ import type {
 import { dependencyLayers } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds } from '../../layout/flowLayout'
 import { edgeLabel, prettyLabel } from '../actionFlow/buildActionFlowGraph'
+import { branchHints, controlKind, isAnonymousControl } from '../actionFlow/controlNodes'
 
 /**
  * The activity of a use case, drawn on lanes (a useCaseRealization view). A pure function of the
@@ -20,7 +21,7 @@ import { edgeLabel, prettyLabel } from '../actionFlow/buildActionFlowGraph'
  * - `logical`: as `whitebox`, but the lane of a node is its first `allocate` target.
  */
 
-export type FlowNodeKind = 'step' | 'start' | 'done' | 'decision' | 'call'
+export type FlowNodeKind = 'step' | 'start' | 'done' | 'decision' | 'call' | 'fork' | 'join' | 'merge'
 
 export type RealizationFlowNode = {
   /** Node id: the step id, or `<ucStep>/<fStep>` for a function step drawn more than once. */
@@ -46,6 +47,8 @@ export type RealizationFlowEdge = {
   source: string
   target: string
   label?: string
+  /** A guarded branch out of a decide: the branch the lanes and handles are read from. */
+  hint?: 'yes' | 'no'
 }
 
 export type LaneKind = 'actor' | 'node' | 'part' | 'function' | 'system' | 'unallocated'
@@ -77,8 +80,8 @@ export type ExpandedFlow = {
 export const SYSTEM_LANE = 'system'
 export const UNALLOCATED_LANE = 'unallocated'
 
-const DECISION_TYPES = new Set(['decision', 'condition', 'decide'])
-const PSEUDO: ReadonlySet<FlowNodeKind> = new Set(['start', 'done', 'decision'])
+/** Nodes that are no steps: they take the lane of a neighbour. */
+const PSEUDO: ReadonlySet<FlowNodeKind> = new Set(['start', 'done', 'decision', 'fork', 'join', 'merge'])
 
 const unique = <T,>(items: T[]): T[] => [...new Set(items)]
 
@@ -92,7 +95,7 @@ type Item = {
   calledViewId?: string | null
 }
 
-type Succession = { id: string; source: string; target: string; label: string }
+type Succession = { id: string; source: string; target: string; label: string; hint?: 'yes' | 'no' }
 
 /** The nodes and successions of the use case as written. */
 function useCaseFlow(
@@ -115,13 +118,21 @@ function useCaseFlow(
     else if (el.kind !== 'action') continue
     else if (el.typeRef === 'start') items.push({ ...item, kind: 'start' })
     else if (el.typeRef === 'done') items.push({ ...item, kind: 'done' })
-    else if (DECISION_TYPES.has((el.typeRef || '').toLowerCase())) items.push({ ...item, kind: 'decision' })
+    else if (controlKind(el) === 'decide') items.push({ ...item, kind: 'decision' })
+    else if (controlKind(el)) items.push({ ...item, kind: controlKind(el) as 'fork' | 'join' | 'merge' })
     else if (steps.has(el.id)) items.push({ ...item, kind: 'step' })
   }
   const known = new Set(items.map((i) => i.id))
+  const hints = branchHints(written)
   const successions: Succession[] = written
     .filter((s) => s.sourceId && s.targetId && known.has(s.sourceId) && known.has(s.targetId))
-    .map((s) => ({ id: s.id, source: s.sourceId!, target: s.targetId!, label: edgeLabel(s) }))
+    .map((s) => ({
+      id: s.id,
+      source: s.sourceId!,
+      target: s.targetId!,
+      label: edgeLabel(s),
+      ...(hints.has(s.id) ? { hint: hints.get(s.id) } : {}),
+    }))
 
   // A use case written without successions runs its steps in declaration order.
   const body = items.filter((i) => !PSEUDO.has(i.kind))
@@ -244,7 +255,9 @@ export function expandRealizationFlow(
     const base = { id: item.id, artifactId: item.elementId }
     if (PSEUDO.has(item.kind)) {
       // Placed after the others, in the lane of a neighbour.
-      nodes.push({ ...base, kind: item.kind, label: item.kind === 'decision' ? prettyLabel(item.name, true) : '', lane: '' })
+      // A decision shows its name unless the author gave it none.
+      const named = item.kind === 'decision' && !isAnonymousControl({ name: item.name })
+      nodes.push({ ...base, kind: item.kind, label: named ? prettyLabel(item.name, true) : '', lane: '' })
       continue
     }
     if (item.kind === 'call') {
@@ -298,13 +311,18 @@ export function expandRealizationFlow(
       source: exit.get(s.source) ?? s.source,
       target: entry.get(s.target) ?? s.target,
       ...(s.label ? { label: s.label } : {}),
+      ...(s.hint ? { hint: s.hint } : {}),
     })),
     ...chainEdges,
   ]
 
-  // Start takes the lane of what follows it; done and decisions that of what leads in.
+  // Start, join and merge take the lane of what follows them (else of what leads in); done, fork
+  // and decisions that of what leads in (else of what follows). They are placed in flow order,
+  // and a control node next to one that has its lane takes that lane, so a chain of them stays
+  // in one lane (looking past it to the step behind would send the flow back and forth).
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const fallback = real.actors[0] ? lane(real.actors[0], 'actor') : SYSTEM_LANE
+  const placed = new Set<string>()
   const neighbourLane = (id: string, side: 'source' | 'target', seen = new Set<string>()): string | null => {
     if (seen.has(id)) return null
     seen.add(id)
@@ -312,19 +330,24 @@ export function expandRealizationFlow(
     for (const e of edges.filter((e) => e[side] === id)) {
       const node = byId.get(e[other])
       if (!node) continue
-      if (!PSEUDO.has(node.kind)) return node.lane
+      if (!PSEUDO.has(node.kind) || placed.has(node.id)) return node.lane
       const found = neighbourLane(node.id, side, seen)
       if (found) return found
     }
     return null
   }
-  for (const n of nodes) {
+  const feedback = feedbackEdgeIds(edges, nodes.find((n) => n.kind === 'start')?.id)
+  const flowOrder = dependencyLayers(
+    nodes.map((n) => n.id),
+    edges.filter((e) => !feedback.has(e.id)),
+  ).flat()
+  for (const n of flowOrder.map((id) => byId.get(id)!)) {
+    if (!PSEUDO.has(n.kind)) continue
     if (n.kind === 'start') n.lane = neighbourLane(n.id, 'source') ?? fallback
-  }
-  for (const n of nodes) {
-    if (n.kind === 'done' || n.kind === 'decision') {
+    else if (n.kind === 'done' || n.kind === 'decision' || n.kind === 'fork') {
       n.lane = neighbourLane(n.id, 'target') ?? neighbourLane(n.id, 'source') ?? fallback
-    }
+    } else n.lane = neighbourLane(n.id, 'source') ?? neighbourLane(n.id, 'target') ?? fallback
+    placed.add(n.id)
   }
 
   // Lane order: actors, then the others by the first step that uses them, `unallocated`, `system`.

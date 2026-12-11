@@ -37,7 +37,7 @@ describe('flowNodeTarget', () => {
   })
 
   it('does not open start, done and decision nodes', () => {
-    for (const kind of ['start', 'done', 'decide', 'performCase']) {
+    for (const kind of ['start', 'done', 'decide', 'fork', 'join', 'merge', 'performCase']) {
       expect(flowNodeTarget({ kind, artifactId: 'UC::start' }, semantic, 'UC')).toBeNull()
     }
   })
