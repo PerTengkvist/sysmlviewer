@@ -283,6 +283,8 @@ class _ParserState:
     def next_anon_name(self, prefix: str) -> str:
         key = (self.current_parent(), prefix)
         n = self.anon_per_owner.get(key, 0) + 1
+        while self.qualify(f"{prefix}{n}") in self.elements:  # a named element has the id
+            n += 1
         self.anon_per_owner[key] = n
         return f"{prefix}{n}"
 
@@ -800,6 +802,7 @@ class SubsetSysmlParser:
             return bool(scope and scope.kind == ArtifactKind.STATE and scope.element_id)
 
         def make_transition(
+            line: int,
             name: str | None,
             source_name: str | None,
             target_name: str | None,
@@ -823,6 +826,11 @@ class SubsetSysmlParser:
                 return resolve_local_ref(ref)
 
             element_id = state.qualify(name)
+            if element_id in state.elements:
+                state.warnings.append(
+                    f"line {line}: '{name}' is already declared in '{state.current_parent()}'"
+                )
+                return element_id
             el = SemanticElement(
                 id=element_id,
                 kind=ArtifactKind.TRANSITION,
@@ -958,7 +966,7 @@ class SubsetSysmlParser:
                         )
                         state.add_child(el.parent_id, entry_id)
                         state.elements[entry_id] = el
-                    make_transition(f"entry_{target}", "entry", target)
+                    make_transition(line, f"entry_{target}", "entry", target)
                     scope.last_state = None
                 return
             source = scope.last_state
@@ -987,7 +995,7 @@ class SubsetSysmlParser:
                 )
                 return
             make_transition(
-                None, source, target, trigger=trigger, guard=guard_text, effect=effect
+                line, None, source, target, trigger=trigger, guard=guard_text, effect=effect
             )
 
         def declare_control_node(kind: str, name: str | None, line: int) -> str:
@@ -2222,6 +2230,7 @@ class SubsetSysmlParser:
                     if peek() and peek().value == ";":
                         take()
                     make_transition(
+                        line,
                         trans_name,
                         source_name,
                         target_name,
@@ -2250,7 +2259,7 @@ class SubsetSysmlParser:
                     f"line {line}: 'transition … from … to …' is not SysML v2; "
                     "write 'transition … first … then …'"
                 )
-                make_transition(trans_name, source_name, target_name)
+                make_transition(line, trans_name, source_name, target_name)
                 continue
 
             if (
