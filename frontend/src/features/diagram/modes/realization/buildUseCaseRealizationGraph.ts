@@ -7,6 +7,7 @@ import { orientEdgeHandles } from '../../layout/dependencyLayout'
 import { feedbackEdgeIds, layoutFlowTopDown, routeFlowLoops } from '../../layout/flowLayout'
 import type { ActionNodeData } from '../actionFlow/ActionNode'
 import { fixedActionNodeSize } from '../actionFlow/actionNodeSize'
+import type { ControlKind } from '../actionFlow/controlNodes'
 import { orderAfterDrop, resolveLifelineOrder } from '../sequence/sequenceLayout'
 import { expandRealizationFlow, type RealizationLane, type RealizationFlowNode } from './expandRealizationFlow'
 import type { LaneNodeData } from './LaneNode'
@@ -98,11 +99,20 @@ export function layoutAfterResize(
   }
 }
 
+/** fork, join, merge and decide of a flow node; null for the other kinds. */
+function controlOf(n: RealizationFlowNode): ControlKind | null {
+  if (n.kind === 'fork' || n.kind === 'join' || n.kind === 'merge') return n.kind
+  return n.kind === 'decision' ? 'decide' : null
+}
+
 function nodeSize(n: RealizationFlowNode): { width: number; height: number } {
   const fixed = fixedActionNodeSize({
     isStart: n.kind === 'start',
     isDone: n.kind === 'done',
     isDecision: n.kind === 'decision',
+    isBar: n.kind === 'fork' || n.kind === 'join',
+    isMerge: n.kind === 'merge',
+    flowDir: 'TD',
   })
   if (fixed) return fixed
   const text = Math.ceil((n.label.length + (n.badge ? 4 : 0) + (n.unrealized ? 2 : 0)) * CHAR_PX) + 36
@@ -174,6 +184,7 @@ export function buildUseCaseRealizationGraph(opts: UseCaseRealizationGraphOpts):
       isStart: n.kind === 'start',
       isDone: n.kind === 'done',
       isDecision: n.kind === 'decision',
+      ...(controlOf(n) ? { controlKind: controlOf(n)! } : {}),
       isCall: n.kind === 'call',
       flowDir: 'TD',
       formatStyle: view.visualization.nodes[n.artifactId]?.style,
@@ -204,7 +215,7 @@ export function buildUseCaseRealizationGraph(opts: UseCaseRealizationGraphOpts):
       id: e.id,
       source: e.source,
       target: e.target,
-      sourceHandle: e.label === 'YES' ? 'yes' : e.label === 'NO' ? 'no' : 'out',
+      sourceHandle: e.hint ?? (e.label === 'YES' ? 'yes' : e.label === 'NO' ? 'no' : 'out'),
       targetHandle: 'in',
       type: 'smoothstep',
       label: e.label || undefined,

@@ -286,3 +286,52 @@ describe('dragging', () => {
     expect(packLanes(['b', 'a'], { a: 100, b: 50 }, 10, 4)).toEqual({ b: 10, a: 64 })
   })
 })
+
+describe('control nodes', () => {
+  const fork = step('fork1')
+  const merge = step('again')
+  const ok = step('ok')
+  const graph = () =>
+    build(null, {
+      extra: [
+        el(fork, 'action', { typeRef: 'fork' }),
+        el(merge, 'action', { typeRef: 'merge' }),
+        el(ok, 'action', { typeRef: 'decide' }),
+      ],
+      successions: [
+        succ(UC, 1, step('start'), merge),
+        succ(UC, 2, merge, step('pressStart')),
+        succ(UC, 3, step('pressStart'), fork),
+        succ(UC, 4, fork, step('checkKey')),
+        succ(UC, 5, fork, step('showReady')),
+        succ(UC, 6, step('checkKey'), ok),
+        succ(UC, 7, step('showReady'), ok),
+        { ...succ(UC, 8, ok, step('done')), guard: 'valid' },
+        { ...succ(UC, 9, ok, merge), isElse: true },
+      ],
+    })
+
+  it('sets controlKind and the size of a bar and of a merge', () => {
+    const g = graph()
+    expect(byId(g.nodes, fork).data).toMatchObject({ controlKind: 'fork', isDecision: false, label: '' })
+    expect(byId(g.nodes, fork).style).toMatchObject({ width: 80, height: 8 })
+    expect(byId(g.nodes, merge).data).toMatchObject({ controlKind: 'merge' })
+    expect(byId(g.nodes, merge).style).toMatchObject({ width: 48, height: 48 })
+    expect(byId(g.nodes, ok).data).toMatchObject({ isDecision: true })
+  })
+
+  it('puts a control node in a lane of its neighbours and not in a lane of its own', () => {
+    const g = graph()
+    expect(g.order).toEqual([DRIVER, AUTH, IMMO, 'system'])
+    expect(centre(byId(g.nodes, fork))).toBe(centre(byId(g.nodes, step('pressStart'))))
+  })
+
+  it('hints the guarded branch yes and the else branch no, and the loop enters the merge on its right', () => {
+    const g = graph()
+    const edge = (id: string) => g.edges.find((e) => e.id === id)!
+    expect(edge(`${UC}::succ8`)).toMatchObject({ label: '[valid]' })
+    const loop = edge(`${UC}::succ9`)
+    expect(loop.label).toBe('[else]')
+    expect(loop.targetHandle).toBe('in-right')
+  })
+})
