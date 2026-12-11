@@ -3,6 +3,7 @@ import type { SemanticElement, ViewPayload } from '../../../../api'
 import { BAR_THICKNESS, DECISION_NODE_SIZE, MERGE_NODE_SIZE } from './actionNodeSize'
 import { buildActionFlowGraph } from './buildActionFlowGraph'
 import { flowHandleSide, flowShape } from './flowHandles'
+import { redrawActionFlow } from './redrawActionFlow'
 import { redrawFlowConnections } from './redrawFlowConnections'
 import type { ActionNodeData } from './ActionNode'
 
@@ -248,6 +249,29 @@ describe('buildActionFlowGraph with control nodes', () => {
       expect(reopened.nodes.every((n) => (n.data as ActionNodeData).flowDir === dir)).toBe(true)
       const fork = reopened.nodes.find((n) => n.id === id('fork1'))!
       expect(Number(fork.style!.width) > Number(fork.style!.height)).toBe(dir === 'TD')
+    })
+  }
+
+  for (const dir of ['TD', 'LR'] as const) {
+    it(`Redraw: Connections in ${dir} leaves and enters a bar on its long sides, facing the flow`, () => {
+      const first = buildActionFlowGraph(wash(), 'light', 'LR')
+      const laid = redrawActionFlow(first.nodes, first.edges, dir)
+      const order = new Map(laid.edges.map((e, i) => [e.id, i]))
+      const out = redrawFlowConnections(laid.nodes, laid.edges, { startId: id('start'), order })
+      const [leave, enter] = dir === 'TD' ? ['bottom', 'top'] : ['right', 'left']
+      const shapeOf = new Map(laid.nodes.map((n) => [n.id, flowShape(n.data as ActionNodeData)]))
+      const bars = new Set([id('fork1'), id('rinsed')])
+      const touching = out.edges.filter((e) => bars.has(e.source) || bars.has(e.target))
+      expect(touching).toHaveLength(6)
+      for (const e of touching) {
+        expect(
+          [
+            flowHandleSide(shapeOf.get(e.source)!, 'source', e.sourceHandle!),
+            flowHandleSide(shapeOf.get(e.target)!, 'target', e.targetHandle!),
+          ],
+          `${e.source} > ${e.target}`,
+        ).toEqual([leave, enter])
+      }
     })
   }
 })

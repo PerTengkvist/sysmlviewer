@@ -69,6 +69,20 @@ export function redrawFlowConnections(
     const { width, height } = nodeSize(n)
     return { x: n.position.x + width / 2, y: n.position.y + height / 2 }
   }
+  // A bar is as long as its branches are far apart, so its centre says nothing of where its lines go:
+  // an end on a bar is the point of it nearest the other end.
+  const isBar = (id: string) => {
+    const kind = (byId.get(id)?.data as ActionNodeData | undefined)?.controlKind
+    return kind === 'fork' || kind === 'join'
+  }
+  const anchor = (id: string, towards: { x: number; y: number } | undefined) => {
+    const c = centre(id)
+    if (!c || !towards || !isBar(id)) return c
+    const { width, height } = nodeSize(byId.get(id)!)
+    return width >= height
+      ? { x: Math.min(Math.max(towards.x, c.x - width / 2), c.x + width / 2), y: c.y }
+      : { x: c.x, y: Math.min(Math.max(towards.y, c.y - height / 2), c.y + height / 2) }
+  }
   const feedback = feedbackEdgeIds(plain, opts.startId, opts.order)
   const dir: FlowDirection =
     savedFlowDir(centre, plain, feedback, (id) => {
@@ -89,10 +103,11 @@ export function redrawFlowConnections(
   const bySource = new Map<string, Edge[]>()
   for (const e of forward) bySource.set(e.source, [...(bySource.get(e.source) || []), e])
   for (const [sourceId, outs] of bySource) {
-    const a = centre(sourceId)
     const ranked = outs
       .map((e) => {
-        const b = centre(e.target)
+        const ends = [centre(sourceId), centre(e.target)]
+        const a = anchor(sourceId, ends[1])
+        const b = anchor(e.target, ends[0])
         return { e, ranks: a && b ? rankSides(b.x - a.x, b.y - a.y, dir) : null }
       })
       .filter((r): r is { e: Edge; ranks: ReturnType<typeof rankSides> } => r.ranks !== null)
