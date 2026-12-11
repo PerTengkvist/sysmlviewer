@@ -43,6 +43,9 @@ _TOKEN_RE = re.compile(
 )
 
 
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
+
+
 @dataclass
 class _Token:
     kind: str
@@ -62,6 +65,8 @@ class _Scope:
     # steps reached as a branch (`if`/`else`, or from a fork or decide) of the current group;
     # a later standalone `perform x` declares such a step instead of linking it
     branch_targets: set[str] = field(default_factory=set)
+    # state bodies: the state declared last, the source of a target transition (`accept T then S;`)
+    last_state: str | None = None
 
 
 @dataclass
@@ -278,6 +283,8 @@ class _ParserState:
     def next_anon_name(self, prefix: str) -> str:
         key = (self.current_parent(), prefix)
         n = self.anon_per_owner.get(key, 0) + 1
+        while self.qualify(f"{prefix}{n}") in self.elements:  # a named element has the id
+            n += 1
         self.anon_per_owner[key] = n
         return f"{prefix}{n}"
 
@@ -790,6 +797,207 @@ class SubsetSysmlParser:
                 and scope.kind in (ArtifactKind.ACTION, ArtifactKind.USE_CASE, ArtifactKind.CASE)
             )
 
+        def in_state_scope() -> bool:
+            scope = current_scope()
+            return bool(scope and scope.kind == ArtifactKind.STATE and scope.element_id)
+
+        def make_transition(
+            line: int,
+            name: str | None,
+            source_name: str | None,
+            target_name: str | None,
+            *,
+            trigger: str | None = None,
+            guard: str | None = None,
+            effect: str | None = None,
+        ) -> str:
+            """Add TRANSITION `<state>::<name>` (numbered `tN` when anonymous) and return its id."""
+            if not name:
+                name = state.next_anon_name("t")
+            parent = state.current_parent()
+
+            def resolve_state(ref: str | None) -> str | None:
+                if not ref:
+                    return None
+                if parent:
+                    cand = f"{parent}::{ref}"
+                    if cand in state.elements:
+                        return cand
+                return resolve_local_ref(ref)
+
+            element_id = state.qualify(name)
+            if element_id in state.elements:
+                state.warnings.append(
+                    f"line {line}: '{name}' is already declared in '{state.current_parent()}'"
+                )
+                return element_id
+            el = SemanticElement(
+                id=element_id,
+                kind=ArtifactKind.TRANSITION,
+                name=name,
+                parent_id=parent,
+                source_id=resolve_state(source_name),
+                target_id=resolve_state(target_name),
+                file_id=file_id,
+                guard=guard or None,
+                trigger=trigger or None,
+                effect=effect or None,
+            )
+            state.add_child(parent, element_id)
+            state.elements[element_id] = el
+            return element_id
+
+        def read_transition_parts() -> tuple[str | None, str | None, str | None]:
+            """`[accept T] [if g] [do e]` up to `then`: (trigger, guard, effect).
+
+            A clause out of order stays in the token stream, so the caller finds no `then`."""
+            trigger = guard = effect = None
+            if peek() and peek().value == "accept":
+                take()
+                trigger = read_expression({"if", "do", "then"}) or None
+            if peek() and peek().value == "if":
+                take()
+                guard = read_expression({"accept", "do", "then"}) or None
+            if peek() and peek().value == "do":
+                take()
+                if peek() and peek().value == "action":
+                    take()
+                effect = read_expression({"accept", "if", "then"}) or None
+                if peek() and peek().value == "{":
+                    state.warnings.append(
+                        f"line {peek().line}: body of the transition effect is ignored "
+                        "in alpha subset"
+                    )
+                    skip_until_semicolon_or_brace()
+            return trigger, guard, effect
+
+        def do_starts_transition() -> bool:
+            """`do action beep then B;` (a target transition) against `do action idle;`."""
+            j = i + 1
+            depth = 0
+            while j < n:
+                value = tokens[j].value
+                if value == "{":
+                    depth += 1
+                elif value == "}":
+                    if depth == 0:
+                        return False
+                    depth -= 1
+                elif depth == 0 and value == ";":
+                    return False
+                elif depth == 0 and value == "then":
+                    return True
+                j += 1
+            return False
+
+        def declare_state_action(keyword: str) -> str | None:
+            """`entry action a;`, `do b;`, `exit action c : T;` in a state: an ACTION child."""
+            action_kw = bool(peek() and peek().value == "action")
+            if action_kw:
+                take()
+            line = peek().line if peek() else 0
+            name = expect_ident()
+            if not name:
+                state.warnings.append(f"line {line}: '{keyword}' without an action")
+                skip_until_semicolon_or_brace()
+                return None
+            type_ref = None if action_kw else name  # `entry lightUp;` refers to an action
+            if action_kw and peek() and peek().value == ":":
+                take()
+                type_ref = expect_qualified_name()
+            element_id = state.qualify(name)
+            existing = state.elements.get(element_id)
+            if existing is None:
+                el = SemanticElement(
+                    id=element_id,
+                    kind=ArtifactKind.ACTION,
+                    name=name,
+                    parent_id=state.current_parent(),
+                    type_ref=type_ref,
+                    file_id=file_id,
+                    metadata_keywords=[keyword],
+                )
+                state.add_child(el.parent_id, element_id)
+                state.elements[element_id] = el
+            elif keyword not in existing.metadata_keywords:
+                existing.metadata_keywords.append(keyword)
+            if peek() and peek().value == "{":
+                state.warnings.append(f"line {line}: body of '{keyword} {name}' is ignored")
+                skip_until_semicolon_or_brace()
+            elif peek() and peek().value == ";":
+                take()
+            return element_id
+
+        def parse_state_member(tok: _Token) -> None:
+            """The statements only a state body has: initial state, state actions and the
+            target transition `[accept T] [if g] [do e] then S;` (also `first A then B;`)."""
+            scope = current_scope()
+            line = tok.line
+            if tok.value in {"entry", "do", "exit"} and not (
+                tok.value == "do" and do_starts_transition()
+            ):
+                take()
+                if tok.value == "entry" and peek() and peek().value == ";":
+                    take()
+                    if not (peek() and peek().value == "then"):
+                        state.warnings.append(
+                            f"line {line}: 'entry' without 'then' ignored in alpha subset"
+                        )
+                elif not declare_state_action(tok.value):
+                    return
+                if tok.value == "entry" and peek() and peek().value == "then":
+                    take()
+                    target = expect_ident()
+                    if not target:
+                        state.warnings.append(f"line {line}: 'entry' without a target state")
+                        skip_until_semicolon_or_brace()
+                        return
+                    if peek() and peek().value == ";":
+                        take()
+                    entry_id = state.qualify("entry")
+                    if entry_id not in state.elements:
+                        el = SemanticElement(
+                            id=entry_id,
+                            kind=ArtifactKind.STATE,
+                            name="entry",
+                            parent_id=state.current_parent(),
+                            type_ref="initial",
+                            file_id=file_id,
+                        )
+                        state.add_child(el.parent_id, entry_id)
+                        state.elements[entry_id] = el
+                    make_transition(line, f"entry_{target}", "entry", target)
+                    scope.last_state = None
+                return
+            source = scope.last_state
+            if tok.value == "first":
+                take()
+                source = expect_ident()
+                if not (peek() and peek().value == "then"):
+                    state.warnings.append(f"line {line}: 'first' expected 'then'")
+                    skip_until_semicolon_or_brace()
+                    return
+                trigger = guard_text = effect = None
+            else:
+                trigger, guard_text, effect = read_transition_parts()
+                if not (peek() and peek().value == "then"):
+                    state.warnings.append(f"line {line}: transition expected 'then'")
+                    skip_until_semicolon_or_brace()
+                    return
+            take()
+            target = expect_ident()
+            if peek() and peek().value == ";":
+                take()
+            if not source or not target:
+                state.warnings.append(
+                    f"line {line}: transition without a "
+                    f"{'source' if not source else 'target'} state"
+                )
+                return
+            make_transition(
+                line, None, source, target, trigger=trigger, guard=guard_text, effect=effect
+            )
+
         def declare_control_node(kind: str, name: str | None, line: int) -> str:
             """`fork f;` / `then merge;`: a control node, anonymous ones numbered per owner."""
             if name is None:
@@ -845,6 +1053,7 @@ class SubsetSysmlParser:
                     or (
                         cur in {"(", "["}
                         and prev not in {"and", "or", "not", "xor", "implies"}
+                        and not _NUMBER.fullmatch(prev)  # `after 5 [s]`
                         and (prev[-1:].isalnum() or prev[-1:] in {"_", ")"})
                     )
                 )
@@ -1973,6 +2182,8 @@ class SubsetSysmlParser:
                 )
                 state.add_child(el.parent_id, element_id)
                 state.elements[element_id] = el
+                if in_state_scope():
+                    current_scope().last_state = name
                 if peek() and peek().value == "{":
                     take()
                     state.scopes.append(
@@ -1985,21 +2196,52 @@ class SubsetSysmlParser:
                 _ = is_def
                 continue
 
+            if (
+                tok.kind == "ident"
+                and in_state_scope()
+                and tok.value in {"entry", "do", "exit", "accept", "if", "then", "first"}
+            ):
+                parse_state_member(tok)
+                continue
+
             if tok.kind == "ident" and tok.value == "transition":
                 line = tok.line
                 take()
-                # transition [name] [first] from A to B
+                # transition [name] first A [accept T] [if g] [do e] then B;
+                # transition [name] from A to B;   (deprecated)
                 trans_name: str | None = None
                 if peek() and peek().kind == "ident" and peek().value not in {
                     "from",
                     "first",
                 }:
                     trans_name = expect_ident()
-                if peek() and peek().value == "first":
+                had_first = bool(peek() and peek().value == "first")
+                if had_first:
                     take()
+                if had_first and not (peek() and peek().value == "from"):
+                    source_name = expect_ident()
+                    trigger, guard_text, effect = read_transition_parts()
+                    if not (peek() and peek().value == "then"):
+                        state.warnings.append(f"line {line}: transition expected 'then'")
+                        skip_until_semicolon_or_brace()
+                        continue
+                    take()
+                    target_name = expect_ident()
+                    if peek() and peek().value == ";":
+                        take()
+                    make_transition(
+                        line,
+                        trans_name,
+                        source_name,
+                        target_name,
+                        trigger=trigger,
+                        guard=guard_text,
+                        effect=effect,
+                    )
+                    continue
                 if not (peek() and peek().value == "from"):
                     state.warnings.append(
-                        f"line {line}: transition expected 'from'"
+                        f"line {line}: transition expected 'first'"
                     )
                     skip_until_semicolon_or_brace()
                     continue
@@ -2013,31 +2255,11 @@ class SubsetSysmlParser:
                 target_name = expect_ident()
                 if peek() and peek().value == ";":
                     take()
-                if not trans_name:
-                    trans_name = state.next_anon_name("t")
-                parent = state.current_parent()
-
-                def resolve_state(name: str | None) -> str | None:
-                    if not name:
-                        return None
-                    if parent:
-                        cand = f"{parent}::{name}"
-                        if cand in state.elements:
-                            return cand
-                    return resolve_local_ref(name)
-
-                element_id = state.qualify(trans_name)
-                el = SemanticElement(
-                    id=element_id,
-                    kind=ArtifactKind.TRANSITION,
-                    name=trans_name,
-                    parent_id=parent,
-                    source_id=resolve_state(source_name),
-                    target_id=resolve_state(target_name),
-                    file_id=file_id,
+                state.warnings.append(
+                    f"line {line}: 'transition … from … to …' is not SysML v2; "
+                    "write 'transition … first … then …'"
                 )
-                state.add_child(parent, element_id)
-                state.elements[element_id] = el
+                make_transition(line, trans_name, source_name, target_name)
                 continue
 
             if (
@@ -3532,6 +3754,7 @@ class SubsetSysmlParser:
             "GridView",
             "UseCaseView",
             "Interaction",
+            "initial",  # type_ref of the initial pseudo state
         } | MARKERS | CONTROL_NODE_TYPES | DECISION_SYNONYMS
         names = {el.name for el in state.elements.values()} | known_library
         for el in state.elements.values():

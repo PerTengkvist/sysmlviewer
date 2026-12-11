@@ -38,12 +38,21 @@ def test_inventory_examples():
         found += [(rel, line, word) for line, word in _unsupported(path.read_text())]
     car = {w for rel, _, w in found if rel.startswith("electric_car/")}
     diagrams = {w for rel, _, w in found if rel.startswith("diagrams/")}
-    assert car == {"enum", "metadata"}
+    # `entry` starts the initial state of VehicleModes (`entry; then Locked;`), which is read.
+    assert car == {"enum", "metadata", "entry"}
     # `join`, `if` and `else` start statements of control_nodes.sysml, which the parser reads
     # since control-nodes step 10 (it has no warnings); the others are what the parser skips.
-    assert diagrams == {"in", "out", "item", "metadata", "join", "if", "else"}
+    # `entry`, `do`, `exit` and `accept` start statements of state_transitions.sysml, which
+    # the parser reads since control-nodes steps 21 and 22 (it has no warnings).
+    assert diagrams == {
+        "in", "out", "item", "metadata", "join", "if", "else", "entry", "do", "exit", "accept"
+    }
     assert {rel for rel, _, w in found if w in {"join", "if", "else"}} == {
         "diagrams/control_nodes.sysml"
+    }
+    assert {rel for rel, _, w in found if w in {"entry", "do", "exit", "accept"}} == {
+        "diagrams/state_transitions.sysml",
+        "electric_car/dynamics/sequences.sysml",
     }
     words = _by_word(found)
     assert sorted(words["in"]) == [("diagrams/hbox.sysml", 3), ("diagrams/vehicle2.sysml", 15),
@@ -70,7 +79,8 @@ def test_inventory_tutorials():
     # Lines are within the sysml block. The inventory is lexical: `if`, `else` and `merge`
     # are what the parser reads as decide branches and merge nodes since control-nodes
     # steps 8-10 (the tutorial blocks parse without warnings), and `in` is inside
-    # `perform x { in a = b; }`, a block the parser skips whole.
+    # `perform x { in a = b; }`, a block the parser skips whole. `entry` starts the initial
+    # state of the VehicleModes excerpt in mbse.md, which is read.
     assert sorted(found) == [
         ("cheatsheet.md", 1, "metadata"),
         ("fmea.md", 4, "enum"),
@@ -78,6 +88,7 @@ def test_inventory_tutorials():
         ("fmea.md", 6, "metadata"),
         ("fmea.md", 7, "metadata"),
         ("fmea.md", 8, "metadata"),
+        ("mbse.md", 2, "entry"),
         ("use-cases-and-scenarios.md", 1, "metadata"),
         ("use-cases-and-scenarios.md", 5, "if"),
         ("use-cases-and-scenarios.md", 6, "else"),

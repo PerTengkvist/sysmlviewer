@@ -259,15 +259,18 @@ The internal behaviour of a part may be modelled with state machines and activit
 
 ```sysml
 state def VehicleModes {
+  entry; then Locked;
   state Locked;
   state Unlocked;
   state Ready;
   // …
-  transition unlock from Locked to Unlocked;
-  transition startVehicle from Unlocked to Ready;
+  transition unlock first Locked then Unlocked;
+  transition startVehicle first Unlocked then Ready;
   // …
 }
 ```
+
+`entry; then Locked;` is the initial state: the viewer draws a filled circle with an arrow to `Locked`. A transition may also carry a trigger, a guard and an effect, `transition t first Off accept Switch if powerOk do beep then On;`, and a state may list `entry action`, `do action` and `exit action`. The older `transition t from A to B;` still reads, with a warning.
 
 #### Physical architecture
 

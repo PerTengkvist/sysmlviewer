@@ -220,6 +220,8 @@
       "documentation": "Modes of the car. Locked is the resting state. Unlocked lets occupants in. Ready means the immobilizer is released and high voltage is on. Driving means a gear other than park is selected. Parked is Ready with park selected. Charging is Unlocked with a charger connected.",
       "shortId": null,
       "children": [
+        "Dynamics::VehicleModes::entry",
+        "Dynamics::VehicleModes::entry_Locked",
         "Dynamics::VehicleModes::Locked",
         "Dynamics::VehicleModes::Unlocked",
         "Dynamics::VehicleModes::Ready",
@@ -237,6 +239,46 @@
       ],
       "fileId": "dynamics/sequences.sysml",
       "isDefinition": true
+    },
+    "Dynamics::VehicleModes::entry": {
+      "id": "Dynamics::VehicleModes::entry",
+      "kind": "state",
+      "name": "entry",
+      "parentId": "Dynamics::VehicleModes",
+      "typeRef": "initial",
+      "sourceId": null,
+      "targetId": null,
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "dynamics/sequences.sysml"
+    },
+    "Dynamics::VehicleModes::entry_Locked": {
+      "id": "Dynamics::VehicleModes::entry_Locked",
+      "kind": "transition",
+      "name": "entry_Locked",
+      "parentId": "Dynamics::VehicleModes",
+      "typeRef": null,
+      "sourceId": "Dynamics::VehicleModes::entry",
+      "targetId": "Dynamics::VehicleModes::Locked",
+      "exposeRef": null,
+      "exposeRefs": [],
+      "viewFilters": [],
+      "defaultValue": null,
+      "multiplicity": null,
+      "isReference": false,
+      "metadataKeywords": [],
+      "documentation": null,
+      "shortId": null,
+      "children": [],
+      "fileId": "dynamics/sequences.sysml"
     },
     "Dynamics::VehicleModes::Locked": {
       "id": "Dynamics::VehicleModes::Locked",
@@ -42406,6 +42448,16 @@
         "side": null,
         "offset": null
       },
+      "Dynamics::VehicleModes::entry": {
+        "artifactId": "Dynamics::VehicleModes::entry",
+        "x": 580.0,
+        "y": 102.0,
+        "width": 28.0,
+        "height": 28.0,
+        "symbolRef": "default-state",
+        "side": null,
+        "offset": null
+      },
       "Dynamics::VehicleModes::Locked": {
         "artifactId": "Dynamics::VehicleModes::Locked",
         "x": 640.0,
@@ -51758,6 +51810,15 @@
       }
     },
     "edges": {
+      "Dynamics::VehicleModes::entry_Locked": {
+        "artifactId": "Dynamics::VehicleModes::entry_Locked",
+        "routing": "angular",
+        "waypoints": [],
+        "labelOffset": {
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
       "Dynamics::VehicleModes::unlock": {
         "artifactId": "Dynamics::VehicleModes::unlock",
         "routing": "angular",
