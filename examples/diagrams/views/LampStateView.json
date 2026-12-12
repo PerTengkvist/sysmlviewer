@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "viewId": "StateTransitions::LampStateView",
+  "name": "LampStateView",
+  "structureNotation": "sysmlv2",
+  "nodes": {
+    "StateTransitions::LampModes::entry": { "x": 60.0, "y": 148.0, "width": 28.0, "height": 28.0 },
+    "StateTransitions::LampModes::Off": { "x": 160.0, "y": 126.0, "width": 140.0, "height": 72.0 },
+    "StateTransitions::LampModes::On": { "x": 520.0, "y": 100.0, "width": 140.0, "height": 126.0 }
+  },
+  "edges": {}
+}

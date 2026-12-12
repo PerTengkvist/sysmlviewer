@@ -100,3 +100,17 @@ describe('buildResizeEndPatch', () => {
     expect(patch).toEqual({ gone: { artifactId: 'gone', width: 200, height: 90 } })
   })
 })
+
+describe('buildDragStopPatch of a node with a computed minimum height', () => {
+  it('does not save a height that is only the computed minimum', () => {
+    const grown = node('s', { style: { width: 140, height: 144 }, data: { minHeight: 144 } })
+    const patch = buildDragStopPatch([grown])
+    expect(patch.s).toEqual({ artifactId: 's', x: 1, y: 2, width: 140 })
+    expect('height' in patch.s).toBe(false)
+  })
+  it('still saves a height above the minimum, and any height without a minimum', () => {
+    const tall = node('s', { style: { width: 140, height: 200 }, data: { minHeight: 144 } })
+    expect(buildDragStopPatch([tall]).s.height).toBe(200)
+    expect(buildDragStopPatch([node('p')]).p.height).toBe(50)
+  })
+})

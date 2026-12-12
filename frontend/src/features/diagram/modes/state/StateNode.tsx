@@ -13,6 +13,8 @@ export type StateNodeData = {
   isFinal?: boolean
   /** entry / do / exit actions of the state, in that order. */
   actions?: StateAction[]
+  /** Set when the node height is only the minimum its actions need; it is not saved. */
+  minHeight?: number
   formatStyle?: ElementStyle | null
   viewMode: ViewMode
 }
@@ -51,7 +53,7 @@ function StateNodeInner({ data, selected }: NodeProps) {
       {d.actions && d.actions.length > 0 && (
         <div className="state-actions">
           {d.actions.map((a, i) => (
-            <div key={i} className="state-action">
+            <div key={i} className="state-action" title={`${a.kind} / ${a.label}`}>
               <span className="state-action-kind">{a.kind}</span> / {a.label}
             </div>
           ))}
@@ -61,6 +63,7 @@ function StateNodeInner({ data, selected }: NodeProps) {
       <Handle type="target" position={Position.Left} id="in" className="flow-handle" />
       <Handle type="source" position={Position.Bottom} id="bottom" className="flow-handle" />
       <Handle type="target" position={Position.Top} id="top" className="flow-handle" />
+      <Handle type="target" position={Position.Bottom} id="bottom-in" className="flow-handle" />
     </div>
   )
 }

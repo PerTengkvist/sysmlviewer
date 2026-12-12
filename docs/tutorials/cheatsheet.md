@@ -283,7 +283,7 @@ view LampStateView : StateTransitionView {
 }
 ```
 
-`entry; then Off;` makes `Off` the initial state, drawn as a filled circle. `entry`, `do` and `exit` inside a state are shown as rows in its box. A transition is `transition name first A accept Trigger if guard do action effect then B;`, and every part after `first A` is optional; it is drawn as `Trigger [guard] / effect`. `accept Timeout then Off;` in a state body is a transition from the state declared just before it. The older `transition t from A to B;` is still read but gives a warning.
+`entry; then Off;` makes `Off` the initial state, drawn as a filled circle. `entry`, `do` and `exit` inside a state are shown as rows in its box. A transition is `transition name first A accept Trigger if guard do action effect then B;`, and every part after `first A` is optional; it is drawn as `Trigger [guard] / effect`. `accept Timeout then Off;` is a transition without a name from the state declared just before it in the same `state def` or state body (here `On`). The older `transition t from A to B;` is still read but gives a warning.
 
 ## Sequences
 

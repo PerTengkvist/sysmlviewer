@@ -107,3 +107,37 @@ describe('buildStateGraph nodes', () => {
     expect(edges.map((e) => e.label)).toEqual(['open', ''])
   })
 })
+
+describe('buildStateGraph reverse transitions', () => {
+  it('routes the later of two opposite transitions below the nodes, and leaves the rest', () => {
+    const { edges } = buildStateGraph(view(lamp), 'light')
+    const by = Object.fromEntries(edges.map((e) => [e.id, e]))
+    // Off -> On (turnOn) and On -> Off (t1) join the same pair: On -> Off goes on the bottom handles.
+    expect(by[`${R}::turnOn`]).toMatchObject({ sourceHandle: 'out', targetHandle: 'in' })
+    expect(by[`${R}::t1`]).toMatchObject({ sourceHandle: 'bottom', targetHandle: 'bottom-in' })
+    expect(by[`${R}::entry_Off`]).toMatchObject({ sourceHandle: 'out', targetHandle: 'in' })
+  })
+  it('leaves a single transition on out and in', () => {
+    const one = lamp.filter((e) => e.id !== `${R}::t1`)
+    const { edges } = buildStateGraph(view(one), 'light')
+    for (const e of edges) expect([e.sourceHandle, e.targetHandle]).toEqual(['out', 'in'])
+  })
+  it('does not treat a user transition named entry_foo as the initial edge', () => {
+    const els = [
+      el(`${R}::A`, 'state'),
+      el(`${R}::B`, 'state'),
+      el(`${R}::entry_foo`, 'transition', { sourceId: `${R}::A`, targetId: `${R}::B` }),
+    ]
+    expect(buildStateGraph(view(els), 'light').edges[0].label).toBe('entry_foo')
+  })
+})
+
+describe('buildStateGraph computed height', () => {
+  it('marks a node whose height is the computed minimum', () => {
+    const { nodes } = buildStateGraph(view(lamp), 'light')
+    const on = nodes.find((n) => n.id === `${R}::On`)!
+    expect((on.data as { minHeight?: number }).minHeight).toBe(72 + 18 * 4)
+    const off = nodes.find((n) => n.id === `${R}::Off`)!
+    expect((off.data as { minHeight?: number }).minHeight).toBeUndefined()
+  })
+})

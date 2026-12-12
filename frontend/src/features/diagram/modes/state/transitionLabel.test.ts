@@ -20,7 +20,11 @@ describe('transitionLabel', () => {
     expect(transitionLabel(t({}))).toBe('turnOn')
     expect(transitionLabel({ name: 't1' })).toBe('')
     expect(transitionLabel({ name: 't12', trigger: null })).toBe('')
-    expect(transitionLabel({ name: 'entry_Off' })).toBe('')
+    expect(transitionLabel({ name: 'entry_Off' }, true)).toBe('')
+  })
+  it('keeps a user transition named entry_foo, decided by the source state', () => {
+    expect(transitionLabel({ name: 'entry_foo' })).toBe('entry_foo')
+    expect(transitionLabel({ name: 'entry_foo' }, true)).toBe('')
   })
   it('lets trigger, guard or effect win over a tN name', () => {
     expect(transitionLabel({ name: 't1', trigger: 'Timeout' })).toBe('Timeout')

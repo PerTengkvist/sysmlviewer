@@ -1365,6 +1365,12 @@ input {
   text-align: left;
 }
 
+.state-action {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .state-action-kind {
   color: var(--muted, inherit);
 }
@@ -1374,11 +1380,12 @@ input {
 }
 
 .state-pseudo {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
   border-radius: 50%;
-  background: var(--text);
-  border: 2px solid var(--text);
+  background: var(--ink);
+  border: 2px solid var(--ink);
 }
 
 .state-pseudo.final {
