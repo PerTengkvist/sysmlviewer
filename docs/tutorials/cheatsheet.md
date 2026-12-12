@@ -234,6 +234,57 @@ Three views show it, all in `examples/diagrams/use_case_realization.sysml`:
   system), **White box** (a lane per function node) or **Logical** (a lane per logical part).
   A step nobody realizes is marked only when the use case has step links.
 
+## Activities
+
+[//]: # (source: examples/diagrams/control_nodes.sysml)
+```sysml
+action def Wash {
+  action spray; action sweep; action inspect; action dry;
+  first start;
+  then fork;                 // Wash::fork1, start -> fork1
+    then spray;              // fork1 -> spray (a branch)
+    then sweep;              // fork1 -> sweep
+  first spray then rinsed;   // rinsed is a join, declared below
+  first sweep then rinsed;
+  join rinsed;
+  then merge again;          // rinsed -> again
+  then inspect;              // again -> inspect
+  then decide clean;         // inspect -> clean
+    if spotless then dry;    // guarded branch
+    else again;              // loops back to the merge
+  first dry then done;
+}
+
+view WashFlowView : ActionFlowView {
+  expose Wash;
+}
+```
+
+`fork` and `join` are bars across the flow, `merge` and `decide` are diamonds. After a `fork` or a `decide`, each `then x;` is a branch from that node. A branch of a `decide` is `if guard then x;` (drawn `[guard]`) or `else x;`. Close a fork with `first a then j;` where `j` is a `join`. The short form `then if g then a else b;` still works. Anything the parser does not read, such as `then accept x;`, is not dropped silently: the file gets a parse warning with its line number.
+
+## States
+
+[//]: # (source: examples/diagrams/state_transitions.sysml)
+```sysml
+state def LampModes {
+  entry; then Off;
+  state Off;
+  state On {
+    entry action lightUp;
+    do action glow;
+    exit action cool;
+  }
+  transition turnOn first Off accept SwitchPressed if powerOk do action beep then On;
+  accept Timeout then Off;
+}
+
+view LampStateView : StateTransitionView {
+  expose LampModes;
+}
+```
+
+`entry; then Off;` makes `Off` the initial state, drawn as a filled circle. `entry`, `do` and `exit` inside a state are shown as rows in its box. A transition is `transition name first A accept Trigger if guard do action effect then B;`, and every part after `first A` is optional; it is drawn as `Trigger [guard] / effect`. `accept Timeout then Off;` is a transition without a name from the state declared just before it in the same `state def` or state body (here `On`). The older `transition t from A to B;` is still read but gives a warning.
+
 ## Sequences
 
 ```sysml

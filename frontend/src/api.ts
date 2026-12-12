@@ -85,6 +85,10 @@ export interface SemanticElement {
   guard?: string | null
   /** Succession: the `else x;` branch out of a decide. Absent when false. */
   isElse?: boolean
+  /** Transition: what follows `accept`, as written (`SwitchPressed`). */
+  trigger?: string | null
+  /** Transition: what follows `do`, without a leading `action` (`beep`). */
+  effect?: string | null
   children: string[]
   fileId: string | null
 }

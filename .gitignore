@@ -50,3 +50,4 @@ frontend/e2e/*
 !frontend/e2e/activity_flow_loops.spec.ts
 !frontend/e2e/activity_flow_redraw.spec.ts
 !frontend/e2e/control_nodes.spec.ts
+!frontend/e2e/state_transitions.spec.ts
