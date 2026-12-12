@@ -4,13 +4,27 @@ import type { ViewPayload } from '../../../../api'
 import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
-import type { StateNodeData } from './StateNode'
+import type { StateAction, StateNodeData } from './StateNode'
 import { transitionLabel } from './transitionLabel'
 
 const COL_W = 200
 const ROW_H = 110
 const LEFT = 80
 const TOP = 60
+const STATE_H = 72
+const ACTION_ROW_H = 18
+const ACTION_ORDER = ['entry', 'do', 'exit'] as const
+
+/** The entry / do / exit actions of a state (its ACTION children), in that order. */
+function stateActions(semantic: ViewPayload['semantic'], stateId: string): StateAction[] {
+  const rows: StateAction[] = []
+  for (const e of Object.values(semantic)) {
+    if (e.kind !== 'action' || e.parentId !== stateId) continue
+    const kind = ACTION_ORDER.find((k) => e.metadataKeywords?.includes(k))
+    if (kind) rows.push({ kind, label: e.name || e.typeRef || '' })
+  }
+  return rows.sort((a, b) => ACTION_ORDER.indexOf(a.kind) - ACTION_ORDER.indexOf(b.kind))
+}
 
 export function buildStateGraph(
   view: ViewPayload,
@@ -39,11 +53,14 @@ export function buildStateGraph(
     const cols = Math.max(1, Math.min(3, states.length))
     const col = index % cols
     const row = Math.floor(index / cols)
+    const actions = isInitial || isFinal ? [] : stateActions(semantic, st.id)
+    const height = Math.max(viz?.height ?? STATE_H, STATE_H + ACTION_ROW_H * actions.length)
     const data: StateNodeData = {
       label: st.name,
       artifactId: st.id,
       isInitial,
       isFinal,
+      actions,
       formatStyle: viz?.style,
       viewMode,
     }
@@ -56,7 +73,7 @@ export function buildStateGraph(
       },
       style: {
         width: isInitial || isFinal ? 28 : (viz?.width ?? 140),
-        height: isInitial || isFinal ? 28 : (viz?.height ?? 72),
+        height: isInitial || isFinal ? 28 : height,
       },
       data,
     }

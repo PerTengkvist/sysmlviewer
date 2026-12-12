@@ -24,3 +24,25 @@ describe('StateNode connection handles', () => {
     }
   })
 })
+
+describe('StateNode actions', () => {
+  it('renders entry, do and exit rows under the name', () => {
+    const html = render({
+      label: 'On',
+      actions: [
+        { kind: 'entry', label: 'lightUp' },
+        { kind: 'do', label: 'glow' },
+        { kind: 'exit', label: 'cool' },
+      ],
+    })
+    expect(html).toContain('state-actions')
+    const rows = [...html.matchAll(/<div class="state-action">(.*?)<\/div>/g)].map((m) =>
+      m[1].replace(/<[^>]+>/g, ''),
+    )
+    expect(rows).toEqual(['entry / lightUp', 'do / glow', 'exit / cool'])
+  })
+  it('renders no action block without actions', () => {
+    expect(render({ actions: [] })).not.toContain('state-actions')
+    expect(render({})).not.toContain('state-actions')
+  })
+})

@@ -1356,6 +1356,19 @@ input {
   box-sizing: border-box;
 }
 
+.state-actions {
+  align-self: stretch;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--panel-border);
+  font-size: 11px;
+  text-align: left;
+}
+
+.state-action-kind {
+  color: var(--muted, inherit);
+}
+
 .state-node.selected {
   outline: 2px solid var(--accent, #3d6b8c);
 }
