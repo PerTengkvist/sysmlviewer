@@ -86,7 +86,7 @@ The **Model** tab shows the model as a tree: folders, then packages, then the el
 The **Files** tab lists the project's folders, `.sysml` files and markdown documentation files.
 
 - Click a `.sysml` file to show its source text in the canvas, with any parse warnings below it. **Back to diagram** returns to the diagram.
-- A number after a file name is its count of parse warnings; hover it to read them.
+- A number after a file name is its count of parse warnings; hover it to read them. Anything the parser skips, such as an unsupported keyword or a block it does not read, is listed there with its line number, and nothing in a file disappears without a warning.
 - **↻** (*Refresh from disk*) reads the file again.
 - Right-click a `.sysml` file for **Refresh**, **View as text** and **Delete file**. Delete file removes the file from disk.
 - Click a markdown (`md`) file to open it in a new canvas tab.
