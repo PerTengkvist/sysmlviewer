@@ -5,6 +5,7 @@ import type { ViewMode } from '../../../../settings'
 import { edgeStrokeStyle } from '../../elementStyle'
 import type { HighlightOpts } from '../sequence/buildSequenceGraph'
 import type { StateNodeData } from './StateNode'
+import { transitionLabel } from './transitionLabel'
 
 const COL_W = 200
 const ROW_H = 110
@@ -75,9 +76,11 @@ export function buildStateGraph(
         sourceHandle: 'out',
         targetHandle: 'in',
         type: 'smoothstep',
-        label: tr.name.startsWith('t') && /^t\d+$/.test(tr.name) ? '' : tr.name,
+        label: transitionLabel(tr),
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
         style: { stroke: stroke.stroke, strokeWidth: stroke.strokeWidth },
+        labelBgStyle: { fill: 'var(--canvas)', fillOpacity: 0.85 },
+        labelBgPadding: [4, 2] as [number, number],
         data: {
           selectedColor: selectedConnectionColor,
           selectedFactor: selectedConnectionLinewidthFactor,
