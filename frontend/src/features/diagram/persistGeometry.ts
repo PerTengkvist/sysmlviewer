@@ -28,11 +28,17 @@ export function withDescendants(nodes: Node[], ids: string[]): Set<string> {
 }
 
 function positionAndSize(node: Node): Partial<VisualizationNode> {
+  const { width, height } = nodeExtentSize(node)
+  // A height that is only the minimum the node's content needs is derived, not saved, so
+  // it shrinks again when the content does.
+  const minHeight = (node.data as { minHeight?: number } | undefined)?.minHeight
+  const derived = minHeight !== undefined && height === minHeight
   return {
     artifactId: node.id,
     x: node.position.x,
     y: node.position.y,
-    ...nodeExtentSize(node),
+    width,
+    ...(derived ? {} : { height }),
   }
 }
 

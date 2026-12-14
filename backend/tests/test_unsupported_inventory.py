@@ -80,9 +80,20 @@ def test_inventory_tutorials():
     # are what the parser reads as decide branches and merge nodes since control-nodes
     # steps 8-10 (the tutorial blocks parse without warnings), and `in` is inside
     # `perform x { in a = b; }`, a block the parser skips whole. `entry` starts the initial
-    # state of the VehicleModes excerpt in mbse.md, which is read.
+    # state of the VehicleModes excerpt in mbse.md, which is read. The cheatsheet's Activities
+    # and States excerpts (control_nodes.sysml, state_transitions.sysml) use `join`, `if`, `else`,
+    # `entry`, `do`, `exit` and `accept`, all read; test_cheatsheet_state_activity_snippets.py
+    # checks that they parse clean.
     assert sorted(found) == [
         ("cheatsheet.md", 1, "metadata"),
+        ("cheatsheet.md", 2, "entry"),
+        ("cheatsheet.md", 5, "entry"),
+        ("cheatsheet.md", 6, "do"),
+        ("cheatsheet.md", 7, "exit"),
+        ("cheatsheet.md", 9, "join"),
+        ("cheatsheet.md", 10, "accept"),
+        ("cheatsheet.md", 13, "if"),
+        ("cheatsheet.md", 14, "else"),
         ("fmea.md", 4, "enum"),
         ("fmea.md", 5, "metadata"),
         ("fmea.md", 6, "metadata"),
